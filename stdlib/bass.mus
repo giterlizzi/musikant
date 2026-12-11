@@ -1,0 +1,38 @@
+# Basses. They sound best between c1 and c3.
+#
+#   use bass  as bs      # bs.sub, bs.acid, bs.fat, bs.pluck, bs.reese, bs.pulse
+
+# Sub: a pure sine, felt more than heard. Under everything else.
+voice sub  sine  adsr 0.005 0.1 0.9 0.1  vol 0.5
+
+# Acid: monophonic, a resonant filter that opens on every note, notes
+# that slide into each other. With auto on lp and q it gets more acid.
+voice acid  saw  adsr 0.002 0.2 0.6 0.05  lp 300 q 6  fenv 0.002 0.18 0 0.1 3  glide 0.05  vol 0.6
+
+# Fat: two detuned saws and a square an octave below, a filter that opens
+# on the attack. The full analog bass.
+instrument fat
+  partial saw
+  partial saw     detune 9
+  partial square  ratio 0.5  gain 0.6
+  adsr 0.003 0.3 0.6 0.08
+  lp 250  q 2
+  fenv 0.003 0.25 0.2 0.1 3
+  vol 0.9
+end
+
+# Pluck: short, the filter closes at once. For fast lines.
+voice pluck  saw  adsr 0.001 0.2 0 0.05  lp 200 q 1.5  fenv 0.001 0.12 0 0.05 4  vol 1.1
+
+# Reese: two heavily detuned saws beating against each other, dark and wide.
+instrument reese
+  partial saw  detune -15
+  partial saw  detune 15
+  adsr 0.01 0.2 0.9 0.2
+  lp 600  q 1.2
+  vol 0.9
+end
+fx reese  chorus  rate 0.3  depth 2  mix 0.3
+
+# Pulse: a short, dry square, the bass of "Berlin school" sequencers.
+voice pulse  square  adsr 0.002 0.1 0.3 0.05  lp 500 q 2  fenv 0.002 0.08 0 0.05 2  vol 0.8

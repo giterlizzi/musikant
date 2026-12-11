@@ -1,0 +1,31 @@
+# Arpeggios and sequences: one bar (4/4) each, in C. Transpose them with
+# +N and repeat them with *N; rev plays them backwards.
+#
+#   use arps  as ar
+#   track arp  ar.up-min(+9)*2 ar.up-maj(+5)*2      # Am, F
+#
+# The names give the movement and the chord: up, down, updown; maj, min.
+
+# Sixteenth-note arpeggios on the triad plus the octave.
+pattern up-maj:16      c4 e4 g4 c5  c4 e4 g4 c5  c4 e4 g4 c5  c4 e4 g4 c5
+pattern up-min:16      c4 d#4 g4 c5  c4 d#4 g4 c5  c4 d#4 g4 c5  c4 d#4 g4 c5
+pattern down-maj:16    c5 g4 e4 c4  c5 g4 e4 c4  c5 g4 e4 c4  c5 g4 e4 c4
+pattern down-min:16    c5 g4 d#4 c4  c5 g4 d#4 c4  c5 g4 d#4 c4  c5 g4 d#4 c4
+pattern updown-maj:16  c4 e4 g4 c5  g4 e4 c4 e4  g4 c5 g4 e4  c4 e4 g4 e4
+pattern updown-min:16  c4 d#4 g4 c5  g4 d#4 c4 d#4  g4 c5 g4 d#4  c4 d#4 g4 d#4
+
+# Alberti bass: root, fifth, third, fifth, in eighths.
+pattern alberti-maj  c4 g4 e4 g4  c4 g4 e4 g4
+pattern alberti-min  c4 g4 d#4 g4  c4 g4 d#4 g4
+
+# Sequencer bass lines.
+pattern pulse         c2 c2 c2 c2  c2 c2 c2 c2               # repeated eighths
+pattern octaves       c2 c3 c2 c3  c2 c3 c2 c3               # alternating octaves
+pattern gallop:16     c2 - c2 c2  c2 - c2 c2  c2 - c2 c2  c2 - c2 c2   # an eighth and two sixteenths
+
+# "Berlin school" sequence: sixteenths in minor, with accents that draw a
+# second rhythm.
+pattern berlin:16     c3!9 c4!5 g3!6 d#4!5  c3!7 a#3!5 g3!6 d#4!5  c3!9 c4!5 g3!6 f4!5  c3!7 a#3!5 g3!6 d#4!5
+
+# Acid line: sixteenths with accents and octave jumps, for bs.acid.
+pattern acid:16       c2!9 c2!5 c3!7 c2!5  d#2!9 c2!5 c3!5 a#1!7  c2!9 c3!5 c2!5 g2!7  c2!5 a#1!9 c2!5 c3!7

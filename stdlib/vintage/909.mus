@@ -1,0 +1,20 @@
+# Hybrid drum machine modelled on the Roland TR-909 (1983), the drums of
+# house and techno: a kick shorter and punchier than the 808's, a bright,
+# noisy snare, long cymbals.
+#
+#   use vintage/909  as tr     # tr.kick, tr.snare, tr.clap, tr.hat, ...
+#
+# With x: kick, snare, clap, hat, openhat, crash, ride, rim. With a note:
+# tom (c3-c4).
+
+voice kick     kick   adsr 0 0.3 0 0.15       lp 900           vol 0.9
+voice snare    snare  adsr 0 0.14 0 0.15      hp 200 lp 10000  vol 1.1
+voice clap     noise  adsr 0.002 0.07 0 0.12  hp 1000 lp 2500 q 1.5  vol 2.5
+voice hat      hihat  adsr 0 0.025 0 0.02     hp 8000          vol 0.9
+voice openhat  hihat  adsr 0 0.25 0 0.2       hp 7000          vol 0.6
+voice crash    noise  adsr 0 1.5 0 1.8        hp 4000          vol 0.4  send 0.2
+voice ride     noise  adsr 0 1.0 0 1.2        hp 6000 lp 12000 q 3  vol 0.3
+voice rim      noise  adsr 0 0.01 0 0.01      hp 2000 lp 5000 q 4  vol 1.2
+voice tom      kick   adsr 0 0.25 0 0.2       lp 1500          vol 0.9
+
+fx clap  echo 32t  feedback 0.2  mix 0.35

@@ -1,0 +1,39 @@
+# Analog drum machine modelled on the Roland TR-808 (1980): a long, deep
+# kick, a two-tone snare, a clap made of bursts, metallic hi-hats, a
+# cowbell of two squares. Rebuilt from oscillators, no samples.
+#
+#   use vintage/808  as tr     # tr.kick, tr.snare, tr.clap, tr.hat, ...
+#
+# With x: kick, snare, clap, hat, openhat, cymbal, rim, maracas. With a
+# note: tom (c3-c4), conga (c4-c5), cowbell (c#5), clave (a6).
+
+voice kick     kick   adsr 0 0.8 0 0.6        lp 220           vol 0.65     # the long kick: a bass
+voice snare    snare  adsr 0 0.15 0 0.1       hp 150 lp 7000   vol 1.1
+voice clap     noise  adsr 0.002 0.08 0 0.1   hp 800 lp 1800 q 2  vol 2.5
+voice hat      hihat  adsr 0 0.03 0 0.02      hp 6000 lp 11000 q 2  vol 0.9
+voice openhat  hihat  adsr 0 0.3 0 0.25       hp 6000 lp 11000 q 2  vol 0.6
+voice cymbal   noise  adsr 0 1.2 0 1.5        hp 5000 lp 10000 q 1.5  vol 0.35
+voice rim      noise  adsr 0 0.008 0 0.01     hp 1500 lp 4000 q 4  vol 1.2
+voice maracas  noise  adsr 0.003 0.03 0 0.02  hp 6000          vol 0.7
+voice tom      kick   adsr 0 0.3 0 0.25                        vol 0.9
+voice conga    kick   adsr 0 0.12 0 0.1       hp 100           vol 0.9
+
+# The 808 clap is three or four close bursts of noise: a very short echo
+# imitates them. The echo follows the tempo: it fits between 90 and
+# 130 BPM.
+fx clap  echo 32t  feedback 0.25  mix 0.4
+
+instrument cowbell
+  partial square
+  partial square  ratio 1.48
+  adsr 0 0.15 0 0.1
+  hp 400
+  lp 4000
+  vol 0.6
+end
+
+instrument clave
+  partial sine  decay 0.03
+  adsr 0 0.05 0 0.02
+  vol 0.6
+end

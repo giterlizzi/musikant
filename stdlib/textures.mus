@@ -1,0 +1,15 @@
+# Noises: unpitched sounds made of white noise and filters. The note does
+# not matter (write x); hp and lp give the colour, auto the movement.
+# Filtered noise loses a lot of energy: vol brings it back to the level
+# of the other instruments.
+
+# Sea: dark noise that rises and falls slowly. Long overlapping notes
+# (:1 or more) make the waves.
+voice sea   noise  adsr 2.5 1.5 0.6 2.5   lp 1000          vol 3
+
+# Wind: a narrow resonant band, close to a whistle. Move it with
+# auto wind.lp, for example from 500 to 2500 and back.
+voice wind  noise  adsr 3 0 1 4           hp 400 lp 900 q 3  vol 1.5
+
+# Foam: a light, high hiss, to keep under the sea.
+voice foam  noise  adsr 1 1 0.3 2         hp 4000 lp 9000  vol 1.5

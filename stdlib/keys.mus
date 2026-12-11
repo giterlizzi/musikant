@@ -1,0 +1,59 @@
+# Keyboards and tuned percussion: electric piano, clavinet, harpsichord,
+# vibraphone, marimba, music box. They sound best between c3 and c6.
+#
+#   use keys  as k       # k.epiano, k.clav, k.harpsichord, k.vibes, k.marimba, k.musicbox
+
+# Epiano: the tine electric piano, soft, with a high "tine" that dies
+# away at once.
+instrument epiano
+  partial sine  decay 1.5
+  partial sine  ratio 2   gain 0.3  decay 0.8
+  partial sine  ratio 14  gain 0.15 decay 0.05
+  adsr 0.002 1.0 0.3 0.3
+  vol 1.0
+  send 0.2
+end
+fx epiano  chorus  rate 0.8  depth 1.5  mix 0.3
+
+# Clav: a square squeezed by the filter, dry and funky.
+voice clav  square  adsr 0.001 0.2 0.2 0.05  hp 200 lp 1200 q 3  fenv 0.001 0.1 0.1 0.05 1.5  vol 0.6
+
+# Harpsichord: bright and short, without dynamics.
+instrument harpsichord
+  partial saw
+  partial saw  ratio 2  gain 0.5  decay 0.3
+  adsr 0.001 0.8 0 0.1
+  lp 5000
+  vol 0.7
+  send 0.2
+end
+
+# Vibes: vibraphone, a sine and the fourth harmonic, long; the chorus
+# makes the tremolo.
+instrument vibes
+  partial sine  decay 2.5
+  partial sine  ratio 4  gain 0.25  decay 0.5
+  adsr 0.002 2.0 0 1.0
+  vol 0.6
+  send 0.3
+end
+fx vibes  chorus  rate 5  depth 0.5  mix 0.5
+
+# Marimba: wood, the hit of the mallet and then the note.
+instrument marimba
+  partial sine  decay 0.4
+  partial sine  ratio 4  gain 0.3  decay 0.05
+  adsr 0 0.5 0 0.2
+  vol 1.0
+  send 0.2
+end
+
+# Musicbox: small, high steel tines.
+instrument musicbox
+  partial sine  decay 1.2
+  partial sine  ratio 3     gain 0.3  decay 0.3
+  partial sine  ratio 5.93  gain 0.15 decay 0.1
+  adsr 0 1.5 0 0.5
+  vol 0.9
+  send 0.35
+end

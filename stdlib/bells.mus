@@ -1,0 +1,16 @@
+# Tubular bells: inharmonic partials, like the vibration modes of a tube
+# free at both ends (ratios 1 : 2.76 : 5.40 : 8.93 : 13.34). The high
+# partials die away before the low ones, and the bell keeps ringing after
+# the note. The pitch the ear hears does not always match the written
+# note: the values are a starting point, to adjust by ear.
+#
+#   use bells
+
+instrument bells
+  partial sine  ratio 1      gain 1.0   decay 3.0
+  partial sine  ratio 2.76   gain 0.6   decay 2.0
+  partial sine  ratio 5.40   gain 0.4   decay 1.2
+  partial sine  ratio 8.93   gain 0.25  decay 0.7
+  partial sine  ratio 13.34  gain 0.15  decay 0.4
+  adsr 0.002 0 1 2.5
+end

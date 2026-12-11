@@ -1,0 +1,38 @@
+# Tape instruments modelled on the Mellotron ('60s and '70s): every key
+# started a recorded tape of flutes, strings or choirs. Here the sounds
+# are synthetic; the wavering tape is imitated with a slow chorus.
+#
+#   use vintage/tape  as mt
+
+instrument tapeflute
+  partial sine
+  partial triangle  ratio 2  gain 0.2
+  adsr 0.06 0.2 0.85 0.3
+  vibrato 0.7 8
+  lp 3000
+  vol 0.9
+  send 0.25
+end
+fx tapeflute  chorus  rate 0.7  depth 2  mix 0.6
+
+instrument tapestrings
+  partial saw  detune -6
+  partial saw  detune 6
+  adsr 0.15 0.3 0.85 0.5
+  vibrato 0.6 6
+  lp 2200
+  vol 1.5
+  send 0.25
+end
+fx tapestrings  chorus  rate 0.6  depth 2.5  mix 0.6
+
+instrument tapechoir
+  partial saw  detune -7
+  partial saw  detune 7
+  adsr 0.2 0.3 0.85 0.6
+  lp 2500
+  vowel o
+  vol 1.4
+  send 0.3
+end
+fx tapechoir  chorus  rate 0.6  depth 2.5  mix 0.6

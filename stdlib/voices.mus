@@ -1,0 +1,17 @@
+# Synthetic voices: sounds passed through the formant filter (vowel),
+# which makes them "say" a vowel. Change the vowel with set, or over time
+# with auto (auto choir.vowel a -> o over 16).
+#
+#   use voices
+
+# A choir: three detuned sawtooths, slow attack, on a.
+instrument choir
+  partial saw  detune -7
+  partial saw
+  partial saw  detune 7
+  adsr 0.6 0.4 0.8 1.2
+  vowel a
+end
+
+# A machine voice: a dry square wave, on o.
+voice robot  square  adsr 0.01 0.1 0.8 0.1  vowel o

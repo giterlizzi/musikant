@@ -1,0 +1,27 @@
+# Dry synthesized drums, in the style of analog drum machines. With x
+# they play at their default pitch; a note changes it.
+#
+#   use drums
+
+voice kick  kick   adsr 0 0.10 0 0.15   # long release: the tail of the kick
+voice snare   snare  adsr 0 0.06 0 0.12
+voice hat     hihat  adsr 0 0.02 0 0.03   # very short, closed
+
+# The rest of the kit. With x they play at their own pitch; the tom and
+# the cowbell can also be tuned with a note (tom between c3 and c4,
+# cowbell around c#5).
+voice openhat  hihat  adsr 0 0.15 0 0.2                  vol 0.7
+voice clap     noise  adsr 0.002 0.04 0 0.06             hp 900 lp 2500 q 1.5  vol 2
+voice tom      kick   adsr 0 0.15 0 0.12                 vol 0.9
+voice rim      noise  adsr 0 0.008 0 0.01                hp 1500 lp 4000 q 4  vol 1.2
+voice shaker   noise  adsr 0.005 0.04 0 0.03             hp 5000  vol 0.8
+voice crash    noise  adsr 0 0.8 0 1.2                   hp 3000  vol 0.5  send 0.2
+voice boom     kick   adsr 0 0.6 0 0.4                   lp 300  vol 0.7
+
+instrument cowbell
+  partial square
+  partial square  ratio 1.48
+  adsr 0 0.12 0 0.08
+  lp 4000
+  vol 0.6
+end

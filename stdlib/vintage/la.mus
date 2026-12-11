@@ -1,0 +1,75 @@
+# Sounds modelled on the Roland D-50 (1987) and its "LA" (Linear
+# Arithmetic) synthesis: a short, bright attack, which on the machine was
+# a sample, over a synthetic body that lasts, with chorus and reverb
+# always on. The sound of the late '80s. Original sounds, not the factory
+# presets: here the attack is made of high partials that die away at
+# once.
+#
+#   use vintage/la  as la
+#
+# They sound best between c3 and c6.
+
+# Pad: a bell attack with detuned saws underneath.
+instrument lapad
+  partial sine  ratio 4     gain 0.4  decay 0.08
+  partial sine  ratio 7.03  gain 0.2  decay 0.05
+  partial saw   detune -7
+  partial saw   detune 7
+  adsr 0.01 0.8 0.8 2.0
+  lp 3000
+  vol 1.6
+  send 0.5
+end
+fx lapad  chorus  rate 0.4  depth 3  mix 0.5
+
+# Bells over a pad: the note rings like a bell, then stays like a string
+# section. For slow chords.
+instrument labells
+  partial sine  ratio 1     gain 0.6  decay 2.0
+  partial sine  ratio 3.01  gain 0.4  decay 1.2
+  partial sine  ratio 6.98  gain 0.2  decay 0.5
+  partial saw   detune -5   gain 0.5
+  partial saw   detune 5    gain 0.5
+  adsr 0.002 1.5 0.6 2.5
+  lp 2500
+  vol 2.2
+  send 0.55
+end
+fx labells  chorus  rate 0.3  depth 3  mix 0.5
+
+# Digital staccato: bright and short, bouncing with the echo. For
+# sequences and riffs in eighths.
+instrument lapluck
+  partial square  gain 0.6  decay 0.25
+  partial saw     detune 6  gain 0.6  decay 0.3
+  partial sine    ratio 5   gain 0.3  decay 0.03
+  adsr 0.001 0.35 0 0.2
+  lp 4500
+  vol 1.6
+  send 0.4
+end
+fx lapluck  echo 8.  feedback 0.35  mix 0.3
+
+# Digital "aah" voice, clearer and glossier than the sampled choir.
+instrument lavoice
+  partial saw  detune -6
+  partial saw  detune 6
+  partial sine  ratio 2  gain 0.3
+  adsr 0.3 0.5 0.85 1.8
+  vibrato 5 10 0.7
+  lp 3500
+  vowel e
+  vol 1.3
+  send 0.55
+end
+fx lavoice  chorus  rate 0.5  depth 3  mix 0.5
+
+# Digital bass: a round body and a click on the attack.
+instrument labass
+  partial sine
+  partial saw   ratio 1  gain 0.4
+  partial sine  ratio 6  gain 0.3  decay 0.02
+  adsr 0.001 0.4 0.6 0.1
+  lp 1200
+  vol 1.0
+end

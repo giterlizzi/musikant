@@ -1,0 +1,110 @@
+# Polyphonic synthesizers of the '70s and '80s, rebuilt from oscillators:
+# brass chords, pads with chorus, strings, and the digital sounds of the
+# Yamaha DX7, made with FM (fm on the partials). The ones modelled on the
+# Roland D-50 are in vintage/la.
+#
+#   use vintage/polysynths  as poly
+#
+# They sound best between c3 and c5.
+
+# Modelled on the Sequential Prophet-5 (1978): polyphonic brass, the
+# filter opening on every chord.
+instrument poly5brass
+  partial saw  detune -5
+  partial saw  detune 5
+  adsr 0.05 0.5 0.75 0.4
+  lp 800
+  slope 24
+  fenv 0.06 0.5 0.5 0.4 2
+  vol 1.0
+  send 0.25
+end
+
+# Modelled on the Roland Juno-60 (1982): a saw and a pulse that widens
+# and narrows with an LFO (PWM), a sub-oscillator, and its chorus, which
+# is half the sound.
+instrument junopad
+  partial saw
+  partial square  gain 0.8
+  partial square  ratio 0.5  gain 0.4
+  adsr 0.4 0.5 0.8 1.5
+  pwm 0.6 0.3
+  lp 1800
+  slope 24
+  vol 2.2
+  send 0.3
+end
+fx junopad  chorus  rate 0.5  depth 3.5  mix 0.6
+
+# Modelled on the Roland Jupiter-8 (1981): wide, bright strings.
+instrument jupiterstrings
+  partial saw  detune -9
+  partial saw
+  partial saw  detune 9
+  adsr 0.3 0.3 0.9 1.0
+  hp 200
+  lp 4000
+  slope 24
+  vol 1.4
+  send 0.35
+end
+fx jupiterstrings  chorus  rate 0.7  depth 2.5  mix 0.4
+
+# Modelled on the Oberheim OB-Xa (1980): fat, detuned brass with an
+# attack that pushes.
+instrument obbrass
+  partial saw  detune -8
+  partial saw  detune 8
+  partial saw  ratio 2  detune 3  gain 0.3
+  adsr 0.02 0.4 0.7 0.3
+  lp 900  q 1.5
+  fenv 0.02 0.35 0.6 0.3 2.2
+  vol 0.9
+  send 0.25
+end
+
+# Modelled on the Yamaha CS-80 (1977): an expressive pad, a slowly
+# opening filter, lots of reverb. Science-fiction soundtracks.
+instrument cs80
+  partial saw  detune -6
+  partial saw  detune 6
+  adsr 0.4 0.8 0.7 2.0
+  vibrato 6 15 0.8
+  lp 1000  q 2.5
+  fenv 0.6 1.0 0.6 2.0 1.5
+  vol 0.65
+  send 0.5
+end
+
+# Modelled on the Yamaha DX7 (1983): pairs of FM operators, a modulator
+# that moves the phase of the carrier (fm INDEX fmratio R) and an index
+# that decays (fmdecay), so the sound starts bright and softens.
+#
+# The bell-like electric piano: the body, and the metallic "tine" from a
+# modulator 14 times higher that dies away at once.
+instrument fmpiano
+  partial sine  fm 1.2  fmdecay 1.0  decay 1.8
+  partial sine  detune 4  gain 0.5  fm 2.5  fmratio 14  fmdecay 0.06  decay 1.5
+  adsr 0.002 1.5 0.2 0.4
+  vol 1.0
+  send 0.2
+end
+fx fmpiano  chorus  rate 0.6  depth 1.5  mix 0.3
+
+# Digital bells: a modulator at a non-integer ratio gives inharmonic
+# partials that fade slowly.
+instrument fmbell
+  partial sine  fm 3  fmratio 3.5  fmdecay 1.5  decay 3
+  partial sine  ratio 2  gain 0.3  fm 1.5  fmratio 1.41  fmdecay 0.8  decay 1.5
+  adsr 0.001 0 1 2.5
+  vol 0.5
+  send 0.4
+end
+
+# Digital slap bass: a high index on the attack, then down fast.
+instrument fmbass
+  partial sine  fm 5  fmdecay 0.12
+  partial sine  ratio 2  gain 0.3
+  adsr 0.001 0.3 0.4 0.08
+  vol 1.0
+end

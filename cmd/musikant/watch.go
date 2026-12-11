@@ -1,0 +1,720 @@
+package main
+
+import (
+	"fmt"
+	"hash/fnv"
+	"io"
+	"maps"
+	"math"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/giterlizzi/musikant/internal/score"
+	"github.com/giterlizzi/musikant/internal/sink"
+	"github.com/giterlizzi/musikant/internal/synth"
+	"github.com/giterlizzi/musikant/stdlib"
+)
+
+// checkFrames is how often watch looks at the files: about a fifth of a
+// second of sound. The player sets the pace: it takes the sound as fast
+// as it plays it, and writing waits for it.
+const checkFrames = 8192
+
+// fadeFrames is how long the old song fades out when the new one takes
+// its place: 10 ms, so that the cut does not click.
+const fadeFrames = 441
+
+// watcher plays a song in a loop and reloads it when one of its files
+// changes. A version with errors is reported and the last good one keeps
+// playing; with no good version yet it plays silence.
+//
+// A round of the loop lasts as the song is written, to the frame, so the
+// rhythm holds from one round to the next. What sounds past the end, the
+// releases and the tails of the effects, goes on over the next round. With
+// the loop of a section, a round is that section.
+type watcher struct {
+	path    string
+	libDirs []string
+	out     sink.Sink
+	log     io.Writer
+
+	files  []string
+	loaded map[string]stamp // the files as they were at the last load
+	last   map[string]stamp // the files at the last look
+
+	asWritten *score.Score // the last good version, as written
+	song      *score.Score // the same at the speed chosen: the one that plays
+	speed     float64      // one of speeds
+	stream    *synth.Stream
+	pos       int           // the frame of the song the next block starts at
+	from      int           // the frame where a round starts: 0, or the section in a loop
+	end       int           // the frame where a round ends; 0: no rounds
+	loop      bool          // a round is the section playing, not the song
+	tail      *synth.Stream // the round before, still sounding
+
+	paused   bool          // the song stands still at pos; the keys still play
+	keysOnly *synth.Stream // the keys during a pause
+	fadeIn   int           // frames left of the fade in after a pause
+	click    bool          // the metronome is on
+	help     bool          // the screen shows the keys
+
+	watchOptions
+	liveVoice synth.Voice // the voice the keys play, from the last good version
+	liveOK    bool        // whether that version has it
+	octave    int         // of the c of the lower row of keys
+
+	written int         // frames written since the start
+	pressed map[int]int // the notes of the keys, and the frame they end at
+	played  []int       // the last notes of the keys, oldest first
+	failed  string      // the error of the last version saved; "" if it was good
+	source  []string    // the text of the song as last saved, for the screen
+	meter   meter       // the level and the load, for the screen
+
+	// The mixer: by the name of the voice, so that it holds across the
+	// sections, the rounds and the reloads.
+	chosen string          // the track Enter and Backspace act on; "": none yet
+	muted  map[string]bool // voices silenced with Enter
+	soloed map[string]bool // voices alone, with Backspace: the others are silent
+}
+
+// watchOptions are what watch does beyond playing the song.
+type watchOptions struct {
+	block  int               // frames per block; 0: synth.BlockFrames
+	pace   func(written int) // called after every block; nil: as fast as the player takes it
+	keys   <-chan action     // the keyboard; nil: none
+	voice  string            // the voice the keys play; "": they only quit
+	gate   float64           // seconds a key's note lasts
+	screen *screen           // nil: messages only
+	lead   int               // frames the writing is ahead of what is heard
+}
+
+// stamp tells whether a file changed: an editor may save it in a few
+// steps, or replace it, so its absence counts too. A small file is known
+// by its content: changing c3 into d3 keeps the size, and many file
+// systems keep the time of a change only to the second, or two. A large
+// one, a WAV, by its size and time: reading it five times a second would
+// cost too much.
+type stamp struct {
+	exists bool
+	size   int64
+	mod    int64  // large files only
+	sum    uint64 // small files only: a hash of the content
+}
+
+// smallFile is the size up to which a file is known by its content.
+const smallFile = 1 << 20
+
+func watch(path string, libDirs []string, out sink.Sink, log io.Writer, opts watchOptions) error {
+	w := &watcher{path: path, libDirs: libDirs, out: out, log: log, files: []string{path}, watchOptions: opts,
+		octave: 3, speed: 1, pressed: map[int]int{}, meter: newMeter(), muted: map[string]bool{}, soloed: map[string]bool{}}
+	if w.block == 0 {
+		w.block = synth.BlockFrames
+	}
+	if err := w.reload(); err != nil {
+		return err
+	}
+	if w.voice != "" && w.screen == nil { // the screen draws the keys
+		fmt.Fprintf(w.log, "musikant: "+keysHelp+"\n", w.octave, w.octave+1)
+	}
+	block := make([]int16, 2*w.block)
+	tail := make([]int16, 2*w.block)
+	for {
+		if quit, err := w.readKeys(); quit || err != nil {
+			return err
+		}
+		if w.end > 0 && w.pos >= w.end {
+			// A new round, over the tail of this one: only the notes begun
+			// ring on, not the section after a loop.
+			w.stream.StopAt(w.end)
+			w.tail = w.stream
+			w.stream, _ = w.streamOf(w.song, w.from) // it played: it has no errors
+			w.pos = w.from
+		}
+		n := w.block
+		if w.end > 0 && !w.paused {
+			n = min(n, w.end-w.pos) // a round ends at its frame
+		}
+		clear(block[:2*n]) // silence where the stream has nothing more
+		began := time.Now()
+		switch {
+		case w.paused && w.keysOnly != nil:
+			w.keysOnly.Next(block[:2*n])
+		case !w.paused && w.stream != nil:
+			if w.click {
+				w.clicks(n)
+			}
+			w.stream.Next(block[:2*n])
+			w.fadeInto(block[:2*n])
+		}
+		if w.tail != nil {
+			k := w.tail.Next(tail[:2*n])
+			for i := range 2 * k {
+				block[i] = mix(block[i], tail[i])
+			}
+			if k == 0 {
+				w.tail = nil
+			}
+		}
+		w.meter.measure(block[:2*n], w.written, time.Since(began))
+		if err := w.out.Write(block[:2*n]); err != nil {
+			return err
+		}
+		if !w.paused {
+			w.pos += n
+		}
+		w.written += n
+		if w.written/checkFrames != (w.written-n)/checkFrames {
+			if err := w.check(); err != nil {
+				return err
+			}
+		}
+		if w.screen != nil {
+			w.screen.show(w.view())
+		}
+		if w.pace != nil {
+			w.pace(w.written)
+		}
+	}
+}
+
+// readKeys plays the keys pressed since the last block. It reports
+// whether a key asked to quit.
+func (w *watcher) readKeys() (quit bool, err error) {
+	for {
+		select {
+		case a := <-w.keys:
+			switch {
+			case a.quit:
+				return true, nil
+			case a.section != 0:
+				if err := w.jump(a.section); err != nil {
+					return false, err
+				}
+			case a.loop:
+				w.toggleLoop()
+			case a.speed != 0:
+				if err := w.changeSpeed(a.speed); err != nil {
+					return false, err
+				}
+			case a.restart:
+				if err := w.restart(); err != nil {
+					return false, err
+				}
+			case a.pause:
+				if err := w.togglePause(); err != nil {
+					return false, err
+				}
+			case a.click:
+				w.click = !w.click
+				fmt.Fprintf(w.log, "musikant: metronome %s\n", map[bool]string{true: "on", false: "off"}[w.click])
+			case a.help && (!a.play || w.voice == ""): // h plays, with the keys
+				w.help = !w.help
+			case a.track != 0:
+				w.choose(a.track)
+			case a.mute || a.solo:
+				w.mix(a.solo)
+			case a.octave != 0:
+				w.octave = max(0, min(7, w.octave+a.octave))
+				if w.screen == nil { // the screen shows it
+					fmt.Fprintf(w.log, "musikant: octave %d\n", w.octave)
+				}
+			case a.play && w.liveOK && w.stream != nil:
+				note := 12*(w.octave+1) + a.note
+				w.keysStream().Play(liveName, note, keyVelocity, w.gate)
+				w.pressed[note] = w.written + int(w.gate*sampleRate)
+				w.played = append(w.played, note)
+				if len(w.played) > maxPlayed {
+					w.played = w.played[1:]
+				}
+			}
+		default:
+			return false, nil
+		}
+	}
+}
+
+// jump goes to the start of the section after the one heard (step 1) or
+// before it (-1), round the arrangement; a loop moves with it.
+func (w *watcher) jump(step int) error {
+	if w.song == nil {
+		return nil
+	}
+	parts := w.song.Parts()
+	if len(parts) == 0 {
+		fmt.Fprintln(w.log, "musikant: the song has no sections")
+		return nil
+	}
+	i := partAt(parts, float64(w.heard())/sampleRate)
+	if i < 0 {
+		i = len(parts) - 1 // in the tail, past the last one
+	}
+	i = (i + step + len(parts)) % len(parts)
+	start := frame(parts[i].Start)
+	next, err := w.streamOf(w.song, start)
+	if err != nil {
+		return nil // it cannot happen: the song played
+	}
+	if err := w.fadeOut(); err != nil {
+		return err
+	}
+	w.stream, w.tail, w.pos = next, nil, start
+	w.setRound(start)
+	fmt.Fprintf(w.log, "musikant: section %q\n", parts[i].Name)
+	return nil
+}
+
+// speeds are the speeds of -tui and -keys, slowest first: a passage too
+// fast to follow by ear is heard at half or three quarters of its tempo.
+var speeds = []float64{0.5, 0.75, 1}
+
+// atSpeed is the song with its tempo times speed. The notes keep their
+// pitch: only the times change, and with them the echoes and the LFOs,
+// which follow the tempo. The reverb and the vocoder WAV do not.
+func atSpeed(song *score.Score, speed float64) *score.Score {
+	if speed == 1 {
+		return song
+	}
+	slower := *song
+	slower.Tempo *= speed
+	return &slower
+}
+
+// changeSpeed goes to the next speed up (step 1) or down (-1), and plays
+// again from the start of the section heard, as a reload does.
+func (w *watcher) changeSpeed(step int) error {
+	if w.song == nil {
+		return nil
+	}
+	i := slices.Index(speeds, w.speed) + step
+	if i < 0 || i >= len(speeds) {
+		fmt.Fprintf(w.log, "musikant: already at %d%%\n", percent(w.speed))
+		return nil
+	}
+	_, start := w.song.SectionAt(float64(w.heard()) / sampleRate)
+	song := atSpeed(w.asWritten, speeds[i])
+	// The same section starts later in a slower song: its time in beats
+	// stays, its time in seconds grows.
+	from := frame(start * w.speed / speeds[i])
+	next, err := w.streamOf(song, from)
+	if err != nil {
+		return nil // it cannot happen: the song played
+	}
+	if err := w.fadeOut(); err != nil {
+		return err
+	}
+	w.speed, w.song, w.stream, w.tail, w.pos = speeds[i], song, next, nil, from
+	w.setRound(from)
+	fmt.Fprintf(w.log, "musikant: speed %d%%, tempo %g\n", percent(w.speed), w.song.Tempo)
+	return nil
+}
+
+// percent is a speed as the screen writes it.
+func percent(speed float64) int { return int(math.Round(speed * 100)) }
+
+// restart goes back to the start of the section heard, or of the song
+// without sections.
+func (w *watcher) restart() error {
+	if w.song == nil {
+		return nil
+	}
+	name, start := w.song.SectionAt(float64(w.heard()) / sampleRate)
+	from := frame(start)
+	next, err := w.streamOf(w.song, from)
+	if err != nil {
+		return nil // it cannot happen: the song played
+	}
+	if err := w.fadeOut(); err != nil {
+		return err
+	}
+	w.stream, w.tail, w.pos = next, nil, from
+	w.setRound(from)
+	if name == "" {
+		fmt.Fprintln(w.log, "musikant: from the beginning")
+	} else {
+		fmt.Fprintf(w.log, "musikant: section %q from its start\n", name)
+	}
+	return nil
+}
+
+// togglePause stops the song where it is heard, with a short fade, or
+// lets it go on from there. In the pause the keys still play, to find a
+// note by ear. A jump, a change of speed or a reload plays again.
+func (w *watcher) togglePause() error {
+	if w.song == nil {
+		return nil
+	}
+	if w.paused {
+		w.paused, w.fadeIn = false, fadeFrames
+		w.tail, w.keysOnly = w.keysOnly, nil // the keys ring on
+		fmt.Fprintln(w.log, "musikant: playing again")
+		return nil
+	}
+	if err := w.fadeOut(); err != nil {
+		return err
+	}
+	w.paused, w.tail = true, nil
+	fmt.Fprintln(w.log, "musikant: paused")
+	return nil
+}
+
+// keysStream is where the keys play: the song, or in a pause a stream of
+// their own, since the song stands still.
+func (w *watcher) keysStream() *synth.Stream {
+	if !w.paused {
+		return w.stream
+	}
+	if w.keysOnly == nil {
+		w.keysOnly, _ = synth.NewStream(nil, nil, w.song.Room(), sampleRate, 0) // no notes: no error
+		w.keysOnly.AddLive(liveName, w.liveVoice)
+	}
+	return w.keysOnly
+}
+
+// fadeInto raises the song from silence after a pause, as fadeOut lowers
+// it: the note cut in the middle does not click.
+func (w *watcher) fadeInto(block []int16) {
+	for i := 0; w.fadeIn > 0 && 2*i < len(block); i++ {
+		gain := 1 - float64(w.fadeIn)/fadeFrames
+		block[2*i] = int16(math.Round(float64(block[2*i]) * gain))
+		block[2*i+1] = int16(math.Round(float64(block[2*i+1]) * gain))
+		w.fadeIn--
+	}
+}
+
+// The metronome: a click on every beat of the tempo that plays, higher on
+// the first beat of each bar of 4/4, counted from the start of the song as
+// the screen counts bars.
+const (
+	clickName  = "click " // a live voice, like the keys: no name of the song has a space
+	clickVoice = "voice click sine adsr 0 0.03 0 0.01"
+)
+
+// metronome is the voice of the clicks.
+var metronome = func() synth.Voice {
+	s, err := score.Parse("metronome", strings.NewReader(clickVoice))
+	if err != nil {
+		panic(err) // written above: it parses
+	}
+	return s.SynthVoices()["click"]
+}()
+
+// clicks places the clicks of the next n frames in the song.
+func (w *watcher) clicks(n int) {
+	beat := 60 / w.song.Tempo * sampleRate // frames, not rounded: no drift
+	for k := int(float64(w.pos) / beat); ; k++ {
+		at := int(math.Round(float64(k) * beat))
+		if at >= w.pos+n {
+			return
+		}
+		if at < w.pos {
+			continue
+		}
+		note, velocity := 89, 0.35 // f6
+		if k%4 == 0 {
+			note, velocity = 96, 0.5 // c7, the first beat of the bar
+		}
+		w.stream.PlayAt(clickName, note, velocity, float64(at)/sampleRate, 0.02)
+	}
+}
+
+// toggleLoop plays the section heard in a loop, or the whole song again.
+func (w *watcher) toggleLoop() {
+	if w.song == nil {
+		return
+	}
+	if w.song.Parts() == nil {
+		fmt.Fprintln(w.log, "musikant: the song has no sections: it already plays in a loop")
+		return
+	}
+	w.loop = !w.loop
+	w.setRound(w.heard())
+	if w.loop {
+		name, _ := w.song.SectionAt(float64(w.from) / sampleRate)
+		fmt.Fprintf(w.log, "musikant: section %q in a loop\n", name)
+	} else {
+		fmt.Fprintln(w.log, "musikant: the whole song again")
+	}
+}
+
+// choose moves the choice to the next track of the section heard (step 1),
+// or to the one before (-1), in the order of the screen.
+func (w *watcher) choose(step int) {
+	if w.song == nil {
+		return
+	}
+	var names []string
+	for _, p := range w.song.PlayingAt(float64(w.heard()) / sampleRate) {
+		names = append(names, p.Voice)
+	}
+	if len(names) == 0 {
+		fmt.Fprintln(w.log, "musikant: no tracks play here")
+		return
+	}
+	i := slices.Index(names, w.chosen) // -1 if none: then the first, or the last
+	if i < 0 && step < 0 {
+		i = 0
+	}
+	w.chosen = names[(i+step+len(names))%len(names)]
+}
+
+// mix mutes the track chosen, or gives it back; with solo it puts it
+// alone, or no more. Several tracks can be alone together, as in a mixer.
+func (w *watcher) mix(solo bool) {
+	if w.chosen == "" {
+		fmt.Fprintln(w.log, "musikant: Tab chooses a track first")
+		return
+	}
+	set, what := w.muted, "muted"
+	if solo {
+		set, what = w.soloed, "alone"
+	}
+	if set[w.chosen] {
+		delete(set, w.chosen)
+		fmt.Fprintf(w.log, "musikant: %s no more %s\n", w.chosen, what)
+	} else {
+		set[w.chosen] = true
+		fmt.Fprintf(w.log, "musikant: %s %s\n", w.chosen, what)
+	}
+	for _, s := range []*synth.Stream{w.stream, w.tail} {
+		w.applyMix(s)
+	}
+}
+
+// silent tells whether the mixer silences a voice.
+func (w *watcher) silent(voice string) bool {
+	return w.muted[voice] || (len(w.soloed) > 0 && !w.soloed[voice])
+}
+
+// applyMix sets the mutes of a stream of the song as the mixer says.
+func (w *watcher) applyMix(s *synth.Stream) {
+	if s == nil || w.song == nil {
+		return
+	}
+	for name := range w.song.SynthVoices() {
+		s.Mute(name, w.silent(name))
+	}
+}
+
+// setRound sets where a round starts and ends: the song, or with the loop
+// the section that plays at frame at.
+func (w *watcher) setRound(at int) {
+	w.from, w.end = 0, frame(w.song.Length())
+	if !w.loop {
+		return
+	}
+	parts := w.song.Parts()
+	if i := partAt(parts, float64(at)/sampleRate); i >= 0 {
+		w.from, w.end = frame(parts[i].Start), frame(parts[i].End)
+	}
+}
+
+// heard is the frame of the song that is heard: what is written is lead
+// frames ahead. Across the end of a round, it is still in the round before.
+func (w *watcher) heard() int {
+	h := w.pos - w.lead
+	if h < w.from && w.end > 0 {
+		h += w.end - w.from
+	}
+	return max(0, h)
+}
+
+// frame is the frame of a time in seconds.
+func frame(seconds float64) int { return int(math.Round(seconds * sampleRate)) }
+
+// maxPlayed is how many of the last notes of the keys the screen keeps,
+// to copy them into the song.
+const maxPlayed = 16
+
+// liveName is the name of the voice of the keys in the stream; the song
+// cannot have it, names have no spaces.
+const liveName = "keys "
+
+// keyVelocity leaves room for the song under what the keys play.
+const keyVelocity = 0.8
+
+// streamOf prepares a song from frame from, with the voice of the keys.
+func (w *watcher) streamOf(song *score.Score, from int) (*synth.Stream, error) {
+	s, err := newStream(song, from)
+	if err != nil {
+		return nil, err
+	}
+	if w.liveOK {
+		s.AddLive(liveName, w.liveVoice)
+	}
+	s.AddLive(clickName, metronome)
+	for name := range song.SynthVoices() { // the mixer holds for the new stream
+		s.Mute(name, w.silent(name))
+	}
+	return s, nil
+}
+
+// mix adds two samples, holding the sum inside the int16 range.
+func mix(a, b int16) int16 {
+	return int16(max(math.MinInt16, min(math.MaxInt16, int(a)+int(b))))
+}
+
+// check reloads the song when its files changed, and have stayed the same
+// since the last look: the save is over.
+func (w *watcher) check() error {
+	now := stamps(w.files)
+	stable := maps.Equal(now, w.last)
+	w.last = now
+	if !stable || maps.Equal(now, w.loaded) {
+		return nil
+	}
+	return w.reload()
+}
+
+// reload reads the song again and goes on from the start of the section
+// that was playing.
+func (w *watcher) reload() error {
+	s, err := load(w.path, w.libDirs)
+	w.readSource() // as saved: with an error, the screen shows where it is
+	if err != nil {
+		w.failed = err.Error()
+		fmt.Fprintf(w.log, "musikant: %v\n", err)
+		if w.song != nil {
+			fmt.Fprintln(w.log, "musikant: still playing the last good version")
+		}
+		w.loaded = stamps(w.files) // not again until the next change
+		w.last = w.loaded
+		return nil
+	}
+
+	played := atSpeed(s, w.speed)
+	at := float64(w.pos) / sampleRate
+	section, start := played.SectionAt(at)
+	from := int(math.Round(start * sampleRate))
+	if w.voice != "" {
+		w.liveVoice, w.liveOK = s.SynthVoices()[w.voice]
+		if !w.liveOK {
+			fmt.Fprintf(w.log, "musikant: voice %q not defined: the keys are silent\n", w.voice)
+		}
+	}
+	next, err := w.streamOf(played, from)
+	if err != nil {
+		w.failed = err.Error()
+		fmt.Fprintf(w.log, "musikant: %v\n", err)
+		return nil
+	}
+	w.failed = ""
+	if err := w.fadeOut(); err != nil {
+		return err
+	}
+
+	switch {
+	case w.song == nil:
+		fmt.Fprintf(w.log, "musikant: playing %s\n", w.path)
+	case section == "":
+		fmt.Fprintf(w.log, "musikant: reloaded, playing from the beginning\n")
+	default:
+		fmt.Fprintf(w.log, "musikant: reloaded, playing section %q from %s\n", section, clock(start))
+	}
+	w.asWritten, w.song, w.stream, w.tail = s, played, next, nil
+	w.pos = from
+	w.setRound(from)
+	w.files = s.Files
+	w.loaded = stamps(w.files)
+	w.last = w.loaded
+	return nil
+}
+
+// readSource reads the text of the song, for the screen.
+func (w *watcher) readSource() {
+	if data, err := os.ReadFile(w.path); err == nil {
+		w.source = strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	}
+}
+
+// view is the state of the watcher, for the screen.
+func (w *watcher) view() view {
+	// What is heard is lead frames behind what is written; across the end
+	// of a round, it is still in the round before.
+	v := view{path: w.path, version: programVersion(), pos: float64(w.heard()) / sampleRate, loop: w.loop,
+		source: w.source, voice: w.voice, voiceOK: w.liveOK, octave: w.octave, gate: w.gate, lit: map[int]bool{},
+		played: w.played, failed: w.failed,
+		chosen: w.chosen, silent: w.silent, muted: w.muted, soloed: w.soloed,
+		level: w.meter.peak, clipped: w.meter.clipAt >= 0 && w.written-w.meter.clipAt < clipShown, load: w.meter.load}
+	if w.song != nil {
+		v.title, v.tempo, v.parts = w.song.Title, w.song.Tempo, w.song.Parts()
+		v.speed = w.speed
+		v.paused, v.click, v.help = w.paused, w.click, w.help
+		v.length = w.song.Length()
+		v.cover = w.song.Cover
+		v.artist = byline(w.song.Artist, w.song.Year)
+		v.tracks = w.song.PlayingAt(v.pos)
+	}
+	for note, end := range w.pressed {
+		if end <= w.written {
+			delete(w.pressed, note)
+			continue
+		}
+		v.lit[note-12*(w.octave+1)] = true
+	}
+	return v
+}
+
+// fadeOut plays a few more milliseconds of the old song, fading to
+// silence. The tail of the round before goes with it.
+func (w *watcher) fadeOut() error {
+	sounding := []*synth.Stream{w.stream, w.tail}
+	if w.paused { // the song stands still: only the keys sound
+		sounding = []*synth.Stream{w.keysOnly, w.tail}
+		w.paused, w.keysOnly, w.fadeIn = false, nil, 0
+	}
+	if sounding[0] == nil {
+		return nil
+	}
+	block := make([]int16, 2*fadeFrames) // silence past the end of the song
+	part := make([]int16, 2*fadeFrames)
+	for _, s := range sounding {
+		if s == nil {
+			continue
+		}
+		clear(part)
+		for i := range 2 * s.Next(part) {
+			block[i] = mix(block[i], part[i])
+		}
+	}
+	for i := range fadeFrames {
+		gain := 1 - float64(i+1)/fadeFrames
+		block[2*i] = int16(math.Round(float64(block[2*i]) * gain))
+		block[2*i+1] = int16(math.Round(float64(block[2*i+1]) * gain))
+	}
+	return w.out.Write(block)
+}
+
+func stamps(files []string) map[string]stamp {
+	out := make(map[string]stamp, len(files))
+	for _, f := range files {
+		if stdlib.Is(f) {
+			continue // inside the program: it does not change while it plays
+		}
+		info, err := os.Stat(f)
+		if err != nil {
+			out[f] = stamp{}
+			continue
+		}
+		st := stamp{exists: true, size: info.Size(), mod: info.ModTime().UnixNano()}
+		if st.size <= smallFile {
+			data, err := os.ReadFile(f)
+			if err != nil {
+				out[f] = stamp{}
+				continue
+			}
+			h := fnv.New64a()
+			h.Write(data)
+			st.mod, st.sum = 0, h.Sum64()
+		}
+		out[f] = st
+	}
+	return out
+}
+
+// clock writes seconds as minutes and seconds, 1:05.
+func clock(seconds float64) string {
+	s := int(math.Round(seconds))
+	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}

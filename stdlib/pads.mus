@@ -1,0 +1,73 @@
+# Pads: held chords, slow attacks and releases. They sound best between
+# c3 and c5.
+#
+#   use pads  as pd      # pd.warm, pd.stringmachine, pd.glass, pd.choir, pd.sweep, pd.space
+
+# Warm: detuned saws, closed filter. The pad that sits behind everything.
+instrument warm
+  partial saw  detune -6
+  partial saw  detune 6
+  adsr 1.0 0.5 0.8 1.5
+  lp 900
+  vol 0.9
+  send 0.3
+end
+
+# Stringmachine: the '70s string ensembles, with phaser and chorus.
+instrument stringmachine
+  partial saw  detune -6
+  partial saw  detune 5
+  partial saw  ratio 2  detune 2  gain 0.4
+  adsr 0.25 0.3 0.85 1.2
+  lp 3500
+  vol 1.6
+  send 0.35
+end
+fx stringmachine  phaser  rate 0.12  depth 0.9  feedback 0.6  mix 0.6
+fx stringmachine  chorus  rate 0.5   depth 3
+
+# Glass: sines on slightly detuned harmonics, crystalline.
+instrument glass
+  partial sine  ratio 1
+  partial sine  ratio 2.01  gain 0.5
+  partial sine  ratio 3.98  gain 0.3  decay 1.5
+  adsr 0.5 1.0 0.6 2.0
+  vol 0.9
+  send 0.5
+end
+
+# Choir: a synthetic choir on the vowel a, with chorus.
+instrument choir
+  partial saw  detune -7
+  partial saw
+  partial saw  detune 7
+  adsr 0.6 0.4 0.8 1.2
+  vowel a
+  vol 1.6
+  send 0.4
+end
+fx choir  chorus  rate 0.6  depth 3  mix 0.4
+
+# Sweep: the filter opens slowly on every chord, over two seconds.
+instrument sweep
+  partial saw  detune -5
+  partial saw  detune 5
+  adsr 0.5 0.5 0.8 1.5
+  lp 300  q 2
+  fenv 2.0 2.0 0.5 1.5 3
+  vol 0.65
+  send 0.35
+end
+
+# Space: wide and moving, lots of reverb. For ambiences.
+instrument space
+  partial saw       detune -9
+  partial saw       detune 9
+  partial triangle  ratio 2  gain 0.4
+  adsr 2.0 1.0 0.8 3.0
+  lp 1600
+  vol 2
+  send 0.6
+end
+fx space  chorus  rate 0.25  depth 4
+fx space  phaser  rate 0.07  depth 0.7  feedback 0.4  mix 0.4

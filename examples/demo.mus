@@ -1,0 +1,103 @@
+#!/usr/bin/env musikant
+# Short Waves: 25 seconds of original music, written for the TUI demo.
+# D minor, a sequencer and a string machine in the late-'70s manner. Four
+# short sections, so the arrangement moves on screen, and a fade at the
+# end.
+#
+#   musikant -tui examples/demo.mus | aplay -f S16_LE -r 44100 -c 2
+
+title        Short Waves
+year         2026
+genre        Electronic
+description  Original music for the musikant TUI demo.
+tempo   116
+reverb  size 0.7  damp 0.4
+
+# String machine: detuned saws plus one an octave up, slow attack, a very
+# slow phaser and a chorus. It plays the chords, kept back in the mix.
+instrument stringmachine
+  partial saw  detune -6
+  partial saw  detune 5
+  partial saw  ratio 2  detune 2  gain 0.4
+  adsr 0.25 0.3 0.85 1.2
+  lp 3500
+  vol 1.3
+  send 0.35
+end
+fx stringmachine  phaser  rate 0.12  depth 0.9  feedback 0.6  mix 0.6
+fx stringmachine  chorus  rate 0.5   depth 3
+
+# Monophonic lead: a saw with glide, vibrato and echo.
+voice lead  saw  adsr 0.02 0.3 0.7 0.4  vibrato 5.5 18 0.5  lp 900 q 1.5  fenv 0.05 0.4 0.5 0.4 1.5  glide 0.09  vol 0.65  send 0.3
+fx lead  echo 4.  feedback 0.4  mix 0.3
+
+# Sequence: a short, resonant square wave. Two dotted-eighth echoes add a
+# second rhythm on top of the first.
+voice seq  square  adsr 0.002 0.12 0.15 0.06  lp 500 q 3  fenv 0.002 0.1 0 0.05 2  vol 0.5  send 0.15
+fx seq  echo 8.  feedback 0.35  mix 0.35
+fx seq  echo 8.  feedback 0.3  mix 0.25
+
+# Bass: a saw and a square an octave below; the filter opens on every note.
+instrument bass
+  partial saw
+  partial square  ratio 0.5  gain 0.5
+  adsr 0.005 0.25 0.6 0.12
+  lp 300  q 1.5
+  fenv 0.005 0.2 0.2 0.1 2.5
+  vol 1.0
+end
+
+# Small, dry drums, like a preset rhythm box.
+voice kick     kick   adsr 0 0.12 0 0.1       lp 700  vol 0.9
+voice maracas  noise  adsr 0.005 0.05 0 0.03  hp 5000  vol 0.5
+
+# Sequencer: root, octave, fifth and third in sixteenths. The other
+# chords are these two, transposed.
+pattern minor:16  d3 d4 a3 d4  f4 d4 a3 d4  d3 d4 a3 d4  f4 d4 a3 d4
+pattern major:16  d3 d4 a3 d4  f#4 d4 a3 d4  d3 d4 a3 d4  f#4 d4 a3 d4
+
+pattern bassline:8  d2 d2 d3 d2  - d2 d3 d2
+
+pattern four:16     x - - -  x - - -  x - - -  x - - -
+pattern shaker:16   - - x!5 -  - - x -  - - x!5 -  - x x!4 x
+
+# D minor, B flat, G minor, A.
+phrase chords     d4'm:1 | bb3'maj | g3'm | a3'maj |
+phrase suspended  bb3'maj:1 | a3'7 |
+
+# The theme, then the slide of the bridge.
+phrase theme  a4:4. f4:8 g4:4 a4 | f4:2 d4 | g4:4. a4:8 bb4:4 a4 | a4:8 g4 f4:4 e4:2 |
+phrase flight  f5:2~ f5>d5 | e5:1 |
+
+section intro
+  track seq  minor major(-4)
+  auto  seq.lp  300 -> 1400 over 16
+end
+
+section theme
+  track seq            minor major(-4) minor(+5) major(+7)
+  track bass           bassline bassline(-4) bassline(-7) bassline(-5)
+  track stringmachine  chords
+  track lead           theme
+  track kick           four*4
+  track maracas        shaker*4
+end
+
+section bridge
+  track seq            major(-4) major(+7)
+  track stringmachine  suspended
+  track lead           flight
+  track maracas        shaker*2
+end
+
+section finale
+  track seq            minor major(-4) minor(+5) major(+7)
+  track bass           bassline bassline(-4) bassline(-7) bassline(-5)
+  track stringmachine  chords
+  track lead           theme(+12)
+  track kick           four*4
+  track maracas        shaker*4
+  auto  master.vol  1 -> 0 over 16 after 16     # fade out over the last two bars
+end
+
+arrangement intro theme bridge finale

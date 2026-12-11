@@ -1,0 +1,36 @@
+# Chords: each phrase is a chord held for one bar (4/4), with the root on
+# c4. Transpose for the other chords: +2 is D, +7 G, -3 A (below).
+#
+#   use chords  as ch
+#   track pad  ch.maj ch.min(+9) ch.maj(+5) ch.dom7(+7)     # C, Am, F, G7
+#
+# Longer with x2 (two bars), higher with +12. The same chords can be
+# written straight into phrases and patterns, with the name after an
+# apostrophe: c4'maj7 is c4+e4+g4+b4.
+
+phrase maj    c4'maj:1              # major
+phrase min    c4'min:1              # minor
+phrase dim    c4'dim:1              # diminished
+phrase aug    c4'aug:1              # augmented
+phrase sus2   c4'sus2:1
+phrase sus4   c4'sus4:1
+phrase maj6   c4'maj6:1             # sixth
+phrase min6   c4'min6:1
+phrase dom7   c4'dom7:1             # dominant seventh
+phrase maj7   c4'maj7:1             # major seventh
+phrase min7   c4'min7:1             # minor seventh
+phrase m7b5   c4'm7b5:1             # half-diminished
+phrase dim7   c4'dim7:1             # diminished seventh
+phrase add9   c4'add9:1
+phrase dom9   c4'dom9:1             # dominant ninth
+phrase maj9   c4'maj9:1
+phrase min9   c4'min9:1
+phrase power  c3'power:1            # fifth and octave, no third
+
+# The same chord, repeated in eighths: for rhythmic pads and stabs.
+pattern maj8  c4'maj c4'maj c4'maj c4'maj  c4'maj c4'maj c4'maj c4'maj
+pattern min8  c4'min c4'min c4'min c4'min  c4'min c4'min c4'min c4'min
+
+# Off-beat stabs: the chord on the "and" of every beat, as in house.
+pattern maj-off  - c4'maj - c4'maj  - c4'maj - c4'maj
+pattern min-off  - c4'min - c4'min  - c4'min - c4'min

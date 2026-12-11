@@ -1,0 +1,56 @@
+# Beats: one-bar (4/4) drum patterns in sixteenths, to play with the
+# voices of drums. The name gives the style and the instrument.
+#
+#   use drums  as d
+#   use beats  as bt
+#   section verse
+#     track d.kick     bt.house-kick*4
+#     track d.clap     bt.house-clap*4
+#     track d.openhat  bt.house-hat*4
+#   end
+#
+# The patterns use x: they work with any drum voice.
+
+# Basics.
+pattern kick4:16      x - - -  x - - -  x - - -  x - - -    # kick on every quarter
+pattern backbeat:16   - - - -  x - - -  - - - -  x - - -    # on 2 and 4
+pattern hat8:16       x - x -  x - x -  x - x -  x - x -    # eighths
+pattern hat16:16      x!7 x!4 x!6 x!4  x!7 x!4 x!6 x!4  x!7 x!4 x!6 x!4  x!7 x!4 x!6 x!4
+pattern offbeat:16    - - x -  - - x -  - - x -  - - x -    # off-beat
+
+# House: four-on-the-floor kick, clap on 2 and 4, open hi-hat off-beat.
+pattern house-kick:16   x - - -  x - - -  x - - -  x - - -
+pattern house-clap:16   - - - -  x - - -  - - - -  x - - -
+pattern house-hat:16    - - x -  - - x -  - - x -  - - x -
+pattern house-shaker:16 x!4 x!3 x!6 x!3  x!4 x!3 x!6 x!3  x!4 x!3 x!6 x!3  x!4 x!3 x!6 x!3
+
+# Motorik: the straight, hypnotic beat of krautrock.
+pattern motorik-kick:16   x - - -  - - - -  x - x -  - - - -
+pattern motorik-snare:16  - - - -  x - - -  - - - -  x - - -
+pattern motorik-hat:16    x - x -  x - x -  x - x -  x - x -
+
+# Electro: syncopated kick, dry snare, hi-hat in sixteenths.
+pattern electro-kick:16   x - - -  - - x -  - - x -  - - - -
+pattern electro-snare:16  - - - -  x - - -  - - - -  x - - -
+pattern electro-hat:16    x!7 x!4 x!6 x!4  x!7 x!4 x!6 x!4  x!7 x!4 x!6 x!4  x!7 x!4 x!6 x!4
+
+# Synthpop: the '80s, kick on 1 and 3, full snare on 2 and 4.
+pattern synthpop-kick:16   x - - -  - - - -  x - x -  - - - -
+pattern synthpop-snare:16  - - - -  x - - -  - - - -  x - - -
+pattern synthpop-hat:16    x - x -  x - x -  x - x -  x - x x
+
+# Breakbeat: broken kick and snare.
+pattern break-kick:16   x - x -  - - - -  - - x x  - - - -
+pattern break-snare:16  - - - -  x - - x  - x - -  x - - -
+pattern break-hat:16    x - x -  x - x -  x - x -  x - x -
+
+# Half-time: the snare only on 3, so everything feels half as fast.
+pattern half-kick:16   x - - -  - - - -  - - x -  - - - -
+pattern half-snare:16  - - - -  - - - -  x - - -  - - - -
+pattern half-hat:16    x - x -  x - x -  x - x -  x - x -
+
+# Fills: the last bar before a new section.
+pattern fill-snare:16  - - - -  - - - -  x!5 x!6 x!7 x!8  x x x x
+pattern fill-tom:16    - - - -  - - - -  g3 g3 e3 e3  c3 c3 a2 a2    # for toms
+pattern crash1:16      x - - -  - - - -  - - - -  - - - -    # at the start of the bar
+pattern rest:16        - - - -  - - - -  - - - -  - - - -    # one bar of silence

@@ -1,0 +1,14 @@
+# Synth strings: three sawtooths detuned by a few cents (the beating
+# widens the sound like a violin section), plus a soft one an octave up.
+# Slow attack and release, gentle filter.
+#
+#   use strings
+
+instrument strings
+  partial saw  detune -8
+  partial saw
+  partial saw  detune 8
+  partial saw  ratio 2  detune 3  gain 0.3
+  adsr 0.4 0.3 0.8 0.8
+  lp 2500
+end

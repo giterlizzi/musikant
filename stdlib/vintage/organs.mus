@@ -1,0 +1,59 @@
+# Electric organs, rebuilt from oscillators.
+#
+#   use vintage/organs  as org
+#
+# The tonewheel organs (modelled on the Hammond B-3) add up sines on the
+# harmonics of the drawbars: 16', 5 1/3', 8', 4', 2 2/3', 2', 1 3/5',
+# 1 1/3', 1' (ratio 0.5, 1.5, 1, 2, 3, 4, 5, 6, 8). The name says which
+# drawbars are out. The rotating speaker (Leslie) is imitated with a fast
+# chorus.
+
+# 888000000: the three low drawbars, the jazz sound. With "percussion",
+# the third harmonic that dies away at once.
+instrument jazz
+  partial sine  ratio 0.5  gain 1
+  partial sine  ratio 1.5  gain 1
+  partial sine  ratio 1    gain 1
+  partial sine  ratio 3    gain 0.6  decay 0.2
+  adsr 0.005 0 1 0.05
+  vol 0.9
+end
+fx jazz  chorus  rate 6  depth 0.8  mix 0.4
+
+# 888888888: all drawbars out, the gospel and rock sound.
+instrument fullorgan
+  partial sine  ratio 0.5
+  partial sine  ratio 1.5
+  partial sine  ratio 1
+  partial sine  ratio 2
+  partial sine  ratio 3
+  partial sine  ratio 4
+  partial sine  ratio 5
+  partial sine  ratio 6
+  partial sine  ratio 8
+  adsr 0.005 0 1 0.05
+  vol 1.4
+end
+fx fullorgan  chorus  rate 6  depth 0.8  mix 0.4
+
+# 008800000: the soft, round registration of ballads.
+instrument mellow
+  partial sine  ratio 1
+  partial sine  ratio 2
+  adsr 0.01 0 1 0.08
+  vol 0.8
+  send 0.15
+end
+fx mellow  chorus  rate 1  depth 1  mix 0.4
+
+# '60s combo organ (modelled on the Farfisa and Vox Continental): square
+# waves, sharp and nasal.
+instrument combo
+  partial square
+  partial square  ratio 2  gain 0.5
+  adsr 0.005 0 1 0.05
+  hp 200
+  lp 4000
+  vol 0.42
+end
+fx combo  chorus  rate 5.5  depth 0.5  mix 0.3
