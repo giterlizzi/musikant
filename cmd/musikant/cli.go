@@ -1,0 +1,145 @@
+package main
+
+// The command line. This is the only file that knows about cobra: the
+// commands call run, playLive and the rest, which take plain values.
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/spf13/cobra"
+)
+
+// player is the command line that ends a playing command in the examples.
+const player = "aplay -f S16_LE -r 44100 -c 2"
+
+// newCommand is the command line of musikant, writing to stdout and
+// stderr. Without a command it plays the song on stdout, or writes it
+// to a WAV with -o: a song with a shebang line runs with either.
+func newCommand(stdout, stderr io.Writer) *cobra.Command {
+	var libDirs []string
+	var out string
+	root := &cobra.Command{
+		Use:   "musikant [-o song.wav] song.mus",
+		Short: "a text-based synthesizer: it plays a musikscript song",
+		Long: "musikant reads a song written in musikscript (.mus) and plays it as raw PCM\n" +
+			"on stdout, for a player such as aplay or SoX, or writes it to a WAV file.",
+		Example: "  musikant song.mus | " + player + "\n" +
+			"  musikant -o song.wav song.mus\n" +
+			"  musikant play --tui --keys lead song.mus | " + player + " -B 50000",
+		Args:              cobra.MaximumNArgs(1),
+		ValidArgsFunction: songFiles,
+		Version:           programVersion(),
+		SilenceUsage:      true, // an error in the song is not an error in the command line
+		SilenceErrors:     true, // main prints it, as "musikant: ..."
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return cmd.Help()
+			}
+			if out != "" {
+				return writeWAV(args[0], out, libDirs)
+			}
+			return run(args[0], libDirs, nil)
+		},
+	}
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+	root.SetVersionTemplate("musikant {{.Version}}\n")
+	root.Flags().StringVarP(&out, "output", "o", "", "write a WAV `file` instead of PCM on stdout")
+	root.PersistentFlags().StringArrayVarP(&libDirs, "include", "I", nil, "a `dir` where use looks for files (repeatable)")
+
+	root.AddCommand(playCommand(&libDirs), &cobra.Command{
+		Use:   "version",
+		Short: "print the version",
+		Args:  cobra.NoArgs,
+		Run: func(cmd *cobra.Command, args []string) {
+			fmt.Fprintln(cmd.OutOrStdout(), "musikant", programVersion())
+		},
+	})
+	return root
+}
+
+// playCommand plays a song on stdout, and with its flags reloads it,
+// shows it and plays it from the keyboard.
+func playCommand(libDirs *[]string) *cobra.Command {
+	var watching bool
+	var live liveOptions
+	cmd := &cobra.Command{
+		Use:   "play song.mus",
+		Short: "play on stdout, reloading the song when it changes, with a screen and the keyboard",
+		Long: "play plays the song on stdout. With --watch it plays in a loop and reloads the\n" +
+			"song when one of its files changes; --tui and --keys do the same, with the\n" +
+			"screen on the terminal and a voice played from the keyboard.",
+		Example: "  musikant play --watch song.mus | " + player + "\n" +
+			"  musikant play --tui --keys lead song.mus | " + player + " -B 50000",
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: songFiles,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := checkGate(live.gate); err != nil {
+				return err
+			}
+			if !watching && live.voice == "" && !live.tui {
+				return run(args[0], *libDirs, nil)
+			}
+			return run(args[0], *libDirs, &live)
+		},
+	}
+	cmd.Flags().BoolVarP(&watching, "watch", "w", false, "play in a loop, and reload the song when its files change")
+	cmd.Flags().BoolVar(&live.tui, "tui", false, "show the song playing, the keys and the messages (with --watch)")
+	keyFlags(cmd, &live)
+	return cmd
+}
+
+// keyFlags are the flags of the keyboard.
+func keyFlags(cmd *cobra.Command, live *liveOptions) {
+	cmd.Flags().StringVarP(&live.voice, "keys", "k", "", "play `VOICE` with the keyboard of the PC, over the song (with --watch)")
+	cmd.Flags().Float64Var(&live.gate, "gate", 0.3, "how long a note of --keys lasts, in `seconds`")
+	_ = cmd.RegisterFlagCompletionFunc("keys", songVoices)
+}
+
+func checkGate(gate float64) error {
+	if gate <= 0 {
+		return errors.New("--gate is a time in seconds, more than 0")
+	}
+	return nil
+}
+
+// songFiles completes the song: the .mus files.
+func songFiles(cmd *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+	if len(args) > 0 {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	return []string{"mus"}, cobra.ShellCompDirectiveFilterFileExt
+}
+
+// songVoices completes --keys with the voices of the song, once it is
+// on the line.
+func songVoices(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+	if len(args) == 0 {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	dirs, _ := cmd.Flags().GetStringArray("include")
+	s, err := load(args[0], dirs)
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	var names []string
+	for name := range s.SynthVoices() {
+		if strings.HasPrefix(name, prefix) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names, cobra.ShellCompDirectiveNoFileComp
+}
+
+func main() {
+	if err := newCommand(os.Stdout, os.Stderr).Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, "musikant:", err)
+		os.Exit(1)
+	}
+}

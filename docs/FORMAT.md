@@ -142,7 +142,7 @@ description  An arpeggio that opens and closes.
 right of the song, when the screen is wide enough for both (the song
 keeps at least 48 columns). The file is looked up like a `use` (next to
 the song, then in the `-I` directories) and is written with its
-extension; tabs become four spaces. With `-watch` it reloads when it
+extension; tabs become four spaces. With `--watch` it reloads when it
 changes. Only in the song; without `cover` the screen shows nothing
 there.
 
@@ -842,15 +842,24 @@ kick.
 ## Command line
 
 ```
-musikant [-I dir]... [-o song.wav | [-watch] [-tui] [-keys VOICE [-gate S]]] song.mus
-musikant -version
+musikant [-I dir]... [-o song.wav] song.mus
+musikant play [--watch] [--tui] [--keys VOICE [--gate S]] song.mus
+musikant version
+musikant completion bash|zsh|fish|powershell
 ```
 
-- `-o FILE` writes a stereo WAV. Without `-o`, musikant writes raw PCM to
+Flags of one letter take one dash (`-o`, `-I`), long flags two
+(`--watch`). `musikant help COMMAND`, or `--help` after it, lists the
+flags of a command. A song with a shebang line runs with the first form:
+`#!/usr/bin/env -S musikant -o song.wav` writes the WAV.
+
+- `-o FILE` (`--output`) writes a stereo WAV. Without `-o`, musikant writes raw PCM to
   stdout (int16 little-endian, 44100 Hz, stereo), and refuses to when
   stdout is a terminal. The sound comes out while it is computed, one
   block at a time: the player starts at once, even with a long song.
-- `-watch` plays the song on stdout in a loop and reloads it when one of
+- `play` plays the song on stdout, as without a command; its flags add
+  the loop, the screen and the keyboard.
+- `play --watch` (`-w`) plays the song on stdout in a loop and reloads it when one of
   its files changes: the song, the libraries of `use`, the vocoder WAVs.
   - It restarts from the beginning of the section that was playing (in a
     song without sections, from the beginning), after a 10 ms fade.
@@ -863,8 +872,7 @@ musikant -version
   - The file is checked about five times a second. Between saving and
     hearing it there is less than a second, depending on the player's
     buffer.
-  - It cannot be used with `-o`.
-- `-tui` does what `-watch` does and shows what is playing in the
+- `play --tui` does what `--watch` does and shows what is playing in the
   terminal. It needs a terminal both for the keyboard (Ctrl+C quits) and
   for stderr, where the screen is drawn: stdout stays for the audio.
   - At the top: the version of musikant, title, tempo, position in the
@@ -893,13 +901,13 @@ musikant -version
     the `section` … `end` block or, for a section made by a macro, the
     line of the call whose first argument is the section name
     (`verse(intro, ...)`).
-  - With `-keys`: the voice, the octave, the gate and the keyboard.
+  - With `--keys`: the voice, the octave, the gate and the keyboard.
   - When a save has errors, the middle shows the file as saved, with the
     error line in red and in view (if the error is in the song and not in
     a file it uses).
   - At the bottom, the latest messages: reloads, and errors with file and
     line. On exit, the last ones stay in the terminal.
-  - With `-tui` and with `-keys`, the keyboard also controls the loop, in
+  - With `--tui` and with `--keys`, the keyboard also controls the loop, in
     a song with sections. The left and right arrows jump to the start of
     the section before or after the one you hear (wrapping around the
     arrangement), with the same 10 ms fade as a reload. Space loops the
@@ -917,7 +925,7 @@ musikant -version
     sections, from the beginning.
   - Home goes back to the start of the section heard (of the song,
     without sections). End pauses: the song fades out in 10 ms and stands
-    still, the position line shows `paused`, and the keys of `-keys` still
+    still, the position line shows `paused`, and the keys of `--keys` still
     play, to find a note by ear. End again goes on from the same point,
     fading in. A jump, a change of speed, Home or a reload plays again.
   - `k` turns the metronome on or off: a click on every beat of the tempo
@@ -925,7 +933,7 @@ musikant -version
     the start of the song like the bars of the position line, which shows
     `click` while it is on. It is not part of the song: no `-o`, no mixer.
   - `?` or F1 shows the keys in place of the song, and again shows the
-    song. Without `-keys`, `h` does the same; with `-keys` it is a note.
+    song. Without `--keys`, `h` does the same; with `--keys` it is a note.
   - The mixer: Tab and Shift+Tab choose a track of the section you hear
     (marked with `▸`), Enter mutes or unmutes it (`M`), Backspace solos it
     or takes it out of solo (`S`). Several tracks can be soloed together,
@@ -936,41 +944,45 @@ musikant -version
     voice cannot be silenced.
   - On Windows it needs a terminal that reads ANSI sequences, such as
     Windows Terminal or the console of Windows 10 and later.
-- `-keys VOICE` does what `-watch` does, and also plays VOICE from the
-  computer keyboard, over the song. It needs a terminal: keys are read as
-  soon as they are pressed, without Enter.
+- `--keys VOICE` (`-k`) does what `--watch` does, and also plays VOICE
+  from the computer keyboard, over the song. It needs a terminal: keys
+  are read as soon as they are pressed, without Enter.
   - The layout is the tracker one: the row `z s x d c v g b h n j m , l .`
     starts at c3, the row `q 2 w 3 e r 5 t 6 y 7 u i 9 o 0 p` at c4.
   - The up and down arrows move both rows by an octave. The other keys
     that are not notes (arrows, space, Home, End, `-`, `+`, `k`, `?`, F1,
-    Tab, Enter, Backspace) do what they do with `-tui`. Ctrl+C quits.
+    Tab, Enter, Backspace) do what they do with `--tui`. Ctrl+C quits.
   - The terminal does not report when a key is released: every note
-    lasts `-gate` seconds (0.3 if omitted), and a held key repeats the
+    lasts `--gate` seconds (0.3 if omitted), and a held key repeats the
     note. A voice with `glide` joins overlapping notes.
   - VOICE is a voice of the song, with its filters, effects and reverb;
     it can play in the tracks too. The file can hold only voices, without
     tracks: then musikant plays silence and the keys.
   - Keys play at velocity 0.8.
-  - With `-tui` the keyboard is on screen and the keys that play light
+  - With `--tui` the keyboard is on screen and the keys that play light
     up.
   - Latency: musikant stays 23 ms ahead of the clock; the rest is the
     player's buffer, which should be small: `aplay -B 50000` (50 ms). If
     you hear dropouts, make the buffer larger.
-- `-I DIR` adds a directory where `use` looks for files. It can be
-  repeated.
-- `-version` prints the version and exits. It is a semantic version that
-  Go stamps into the binary. `go install …@v1.2.0` gives `v1.2.0`. A
+- `-I DIR` (`--include`) adds a directory where `use` looks for files,
+  for every command. It can be repeated.
+- `musikant version`, or `musikant --version`, prints the version. It is
+  a semantic version that Go stamps into the binary. `go install …@v1.2.0` gives `v1.2.0`. A
   build in a git checkout (`go build`, `go install`, `make`) gives the
   tag of the commit, such as `v1.2.0`, or after it a pseudo-version such
   as `v1.2.1-0.20261211002819-d175a33ccee3`, with `+dirty` when there are
   uncommitted changes. Without git it is `dev`.
+- `musikant completion SHELL` prints the completion script of bash, zsh,
+  fish or PowerShell: commands, flags, `.mus` files, and the voices of
+  the song after `--keys`. For bash:
+  `musikant completion bash > ~/.local/share/bash-completion/completions/musikant`.
 
 ```
 musikant song.mus | aplay -f S16_LE -r 44100 -c 2
 musikant -I sounds -o song.wav song.mus
-musikant -watch song.mus | aplay -f S16_LE -r 44100 -c 2
-musikant -keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
-musikant -tui -keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --watch song.mus | aplay -f S16_LE -r 44100 -c 2
+musikant play --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --tui --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 ```
 
 The player is an external program, so musikant works on any system:
@@ -987,10 +999,10 @@ do.
 ## Planned, not implemented yet
 
 The parser does not accept any of the following today: using them gives
-an error. The syntax of each one is settled when its roadmap step comes
-up, so there are no examples here.
+an error. The syntax of each one is settled when it is implemented, so
+there are no examples here.
 
-- **MIDI export** (roadmap step 6, optional). It will be a command-line
-  option, not a keyword of the format.
-- **Built-in audio output** (roadmap step 7), as an alternative to the
-  pipe to an external player. It will be a command-line option too.
+- **MIDI export.** It will be part of the command line, not a keyword of
+  the format.
+- **Built-in audio output**, as an alternative to the pipe to an external
+  player. It will be part of the command line too.

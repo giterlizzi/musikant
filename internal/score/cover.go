@@ -8,7 +8,7 @@ import (
 )
 
 // parseCover reads "cover FILE": a drawing in text, ASCII art, that the
-// screen of -tui shows next to the song. The file is looked for like a
+// screen of --tui shows next to the song. The file is looked for like a
 // use, and needs its extension (".txt"). Tabs become four spaces.
 func (l *loader) parseCover(args []string) error {
 	if len(args) != 1 {

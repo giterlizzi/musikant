@@ -1,22 +1,18 @@
 // Command musikant renders a .mus score to a WAV file, or to raw PCM on stdout.
 // On stdout it plays while it computes: the first block is out at once.
 //
-//	musikant -o brano.wav brano.mus
-//	musikant brano.mus | aplay -f S16_LE -r 44100 -c 2
-//	musikant -I strumenti -o brano.wav brano.mus
-//	musikant -watch brano.mus | aplay -f S16_LE -r 44100 -c 2
-//	musikant -keys lead brano.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
-//	musikant -tui -keys lead brano.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+//	musikant -o song.wav song.mus
+//	musikant song.mus | aplay -f S16_LE -r 44100 -c 2
+//	musikant -I instruments -o song.wav song.mus
+//	musikant play --watch song.mus | aplay -f S16_LE -r 44100 -c 2
+//	musikant play --tui --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 package main
 
 import (
 	"errors"
-	"flag"
-	"fmt"
 	"io"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/giterlizzi/musikant/internal/score"
 	"github.com/giterlizzi/musikant/internal/sink"
@@ -26,65 +22,24 @@ import (
 
 const sampleRate = 44100
 
-// dirList is a flag that can be repeated: -I a -I b.
-type dirList []string
-
-func (d *dirList) String() string { return strings.Join(*d, ", ") }
-
-func (d *dirList) Set(dir string) error {
-	*d = append(*d, dir)
-	return nil
-}
-
-func main() {
-	out := flag.String("o", "", "output WAV file (without it: raw PCM on stdout)")
-	watching := flag.Bool("watch", false, "play on stdout in a loop, and reload the song when its files change")
-	keys := flag.String("keys", "", "play `VOICE` with the keyboard of the PC, over the song (as -watch)")
-	gate := flag.Float64("gate", 0.3, "how long a note of -keys lasts, in `seconds`")
-	tui := flag.Bool("tui", false, "show the song playing, the keys and the messages on the terminal (as -watch)")
-	showVersion := flag.Bool("version", false, "print the version and exit")
-	var libDirs dirList
-	flag.Var(&libDirs, "I", "directory where `use` looks for files (repeatable)")
-	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: musikant [-I dir]... [-o song.wav | [-watch] [-tui] [-keys VOICE [-gate S]]] song.mus")
-		fmt.Fprintln(os.Stderr, "       musikant -version")
-		flag.PrintDefaults()
-	}
-	flag.Parse()
-	if *showVersion {
-		fmt.Println("musikant", programVersion())
-		return
-	}
-	live := *watching || *keys != "" || *tui
-	if flag.NArg() != 1 || (live && *out != "") || *gate <= 0 {
-		flag.Usage()
-		os.Exit(2)
-	}
-	if err := run(flag.Arg(0), *out, live, liveOptions{voice: *keys, gate: *gate, tui: *tui}, libDirs); err != nil {
-		fmt.Fprintln(os.Stderr, "musikant:", err)
-		os.Exit(1)
-	}
-}
-
-// liveOptions are what -watch does with the keyboard and the screen.
+// liveOptions are what play does with a loop, the keyboard and the screen.
 type liveOptions struct {
 	voice string // the voice of the keys; "" for none
 	gate  float64
 	tui   bool
 }
 
-func run(in, out string, watching bool, live liveOptions, libDirs []string) error {
-	if out != "" {
-		return writeWAV(in, out, libDirs)
-	}
+// run plays a song on stdout: once, or with live options in a loop,
+// reloading it.
+func run(in string, libDirs []string, live *liveOptions) error {
 	// Binary audio on a terminal is only garbage: ask for a pipe instead.
 	info, err := os.Stdout.Stat()
 	if err == nil && info.Mode()&os.ModeCharDevice != 0 {
 		return errors.New("stdout is a terminal: use -o song.wav or pipe into a player such as aplay")
 	}
 	pcm := sink.NewPCM(os.Stdout)
-	if watching {
-		return playLive(in, libDirs, pcm, live)
+	if live != nil {
+		return playLive(in, libDirs, pcm, *live)
 	}
 	s, err := stream(in, libDirs, 0)
 	if err != nil {

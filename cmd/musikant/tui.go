@@ -44,7 +44,7 @@ const (
 
 func openScreen(out *os.File) (*screen, error) {
 	if !term.IsTerminal(int(out.Fd())) {
-		return nil, fmt.Errorf("-tui draws on stderr: it must be a terminal")
+		return nil, fmt.Errorf("--tui draws on stderr: it must be a terminal")
 	}
 	if err := enableVT(out); err != nil {
 		return nil, err
@@ -247,7 +247,7 @@ func barBeat(t, tempo float64) string {
 	return fmt.Sprintf("%d.%d", beats/4+1, beats%4+1)
 }
 
-// helpKeys are the keys of -tui and -keys, for the help.
+// helpKeys are the keys of --tui and --keys, for the help.
 var helpKeys = [][2]string{
 	{"←  →", "the section before or after"},
 	{"space", "loop the section heard, or no more"},
@@ -258,8 +258,8 @@ var helpKeys = [][2]string{
 	{"Tab", "choose a track (Shift+Tab: back)"},
 	{"Enter", "mute the track chosen, or no more"},
 	{"Backspace", "solo the track chosen, or no more"},
-	{"↑  ↓", "octave of the keys (with -keys)"},
-	{"?  F1", "this help, or the song again (h too, without -keys)"},
+	{"↑  ↓", "octave of the keys (with --keys)"},
+	{"?  F1", "this help, or the song again (h too, without --keys)"},
 	{"Ctrl+C", "quit"},
 }
 

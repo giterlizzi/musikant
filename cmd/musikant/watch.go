@@ -265,7 +265,7 @@ func (w *watcher) jump(step int) error {
 	return nil
 }
 
-// speeds are the speeds of -tui and -keys, slowest first: a passage too
+// speeds are the speeds of --tui and --keys, slowest first: a passage too
 // fast to follow by ear is heard at half or three quarters of its tempo.
 var speeds = []float64{0.5, 0.75, 1}
 

@@ -24,9 +24,9 @@ track pad  p1*2 p1*2
 ```
 
 ```
-musikant song.mus | aplay -f S16_LE -r 44100 -c 2    # play
-musikant -o song.wav song.mus                        # write a WAV file
-musikant -tui song.mus | aplay -f S16_LE -r 44100 -c 2   # live screen, reload on save
+musikant song.mus | aplay -f S16_LE -r 44100 -c 2             # play
+musikant -o song.wav song.mus                                 # write a WAV file
+musikant play --tui song.mus | aplay -f S16_LE -r 44100 -c 2  # screen, reload on save
 ```
 
 On macOS and Windows, use `play` from SoX instead of `aplay`:
@@ -42,13 +42,15 @@ On macOS and Windows, use `play` from SoX instead of `aplay`:
   chord symbols (`c4'maj7`), durations and bar checks as in LilyPond.
 - **Standard library** of voices, vintage instruments and one-bar patterns,
   built into the binary: `use drums`, `use vintage/808`, `use arps`.
-- **Live coding.** `-watch` reloads the song when a file changes and keeps
-  playing the last good version if the new one has errors. `-keys` plays a
-  voice from the computer keyboard. `-tui` shows the song, the section and
-  the step of every track, the level and the CPU load; from the keyboard
-  you can jump between sections, loop one, and mute or solo tracks.
-- Only the Go standard library and `golang.org/x`. No cgo: it builds on
-  Linux, macOS and Windows.
+- **Live coding.** `play --watch` reloads the song when a file changes and
+  keeps playing the last good version if the new one has errors. `--keys`
+  plays a voice from the computer keyboard. `--tui` shows the song, the
+  section and the step of every track, the level and the CPU load; from
+  the keyboard you can jump between sections, loop one, slow down, pause,
+  and mute or solo tracks.
+- Few dependencies: the Go standard library, `golang.org/x` for the
+  terminal, and Cobra for the command line. No cgo: it builds on Linux,
+  macOS and Windows.
 
 ## Install
 

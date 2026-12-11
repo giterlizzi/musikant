@@ -4,7 +4,7 @@
 # short sections, so the arrangement moves on screen, and a fade at the
 # end.
 #
-#   musikant -tui examples/demo.mus | aplay -f S16_LE -r 44100 -c 2
+#   musikant play --tui examples/demo.mus | aplay -f S16_LE -r 44100 -c 2
 
 title        Short Waves
 year         2026

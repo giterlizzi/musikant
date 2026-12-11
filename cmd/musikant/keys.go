@@ -142,7 +142,7 @@ func parseKeys(buf []byte) []action {
 func readKeys() (<-chan action, func(), error) {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
-		return nil, nil, fmt.Errorf("-keys and -tui read the keyboard: stdin must be a terminal")
+		return nil, nil, fmt.Errorf("--keys and --tui read the keyboard: stdin must be a terminal")
 	}
 	state, err := term.MakeRaw(fd)
 	if err != nil {

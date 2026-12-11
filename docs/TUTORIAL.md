@@ -18,12 +18,10 @@ go install ./cmd/musikant               # or in $GOPATH/bin, which should be in 
 With `make`, `make build` writes the binary to `bin/`, `make install`
 copies it to `~/.local/bin`, and `make help` lists the other targets.
 
-Run without arguments, musikant prints its usage:
-
-```
-usage: musikant [-I dir]... [-o song.wav | [-watch] [-tui] [-keys VOICE [-gate S]]] song.mus
-       musikant -version
-```
+Run without arguments, or with `--help`, musikant lists its commands.
+Without a command it plays a song or writes it to a WAV; `play` adds the
+loop, the screen and the keyboard; `version` prints the version.
+`musikant play --help` lists the flags of `play`.
 
 ## 2. How to listen
 
@@ -58,11 +56,11 @@ with `-o` and open it.
 
 ### Compose while listening
 
-With `-watch`, musikant plays the song in a loop and reloads it every time
-you save the file:
+With `play --watch`, musikant plays the song in a loop and reloads it
+every time you save the file:
 
 ```
-musikant -watch song.mus | aplay -f S16_LE -r 44100 -c 2
+musikant play --watch song.mus | aplay -f S16_LE -r 44100 -c 2
 ```
 
 Keep the editor on one side and the terminal on the other. On every save
@@ -72,11 +70,11 @@ playing the last good version. Ctrl+C stops it.
 
 ### Play from the keyboard
 
-With `-keys` you play a voice from the computer keyboard, over the song
+With `--keys` you play a voice from the computer keyboard, over the song
 playing in a loop:
 
 ```
-musikant -keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 ```
 
 The row `z x c v b n m` holds the white keys from c3, with the black keys
@@ -84,18 +82,18 @@ above it (`s d g h j`). The row `q w e r t y u i o p` continues from c4,
 with the black keys on the numbers. The up and down arrows change octave.
 
 A terminal does not report when you release a key, so every note lasts the
-same time; `-gate 0.5` makes it longer. `-B 50000` keeps the `aplay` buffer
+same time; `--gate 0.5` makes it longer. `-B 50000` keeps the `aplay` buffer
 small so that the sound comes out at once. If you hear dropouts, try
 `-B 100000`. To play with no song, a file with a single `voice` line is
 enough.
 
 ### See what is playing
 
-With `-tui` the terminal becomes a screen. The current section and the
+With `--tui` the terminal becomes a screen. The current section and the
 arrangement are at the top, then one line per track with the pattern and
 the step it is playing. The song itself is in the middle, with the playing
 section highlighted, and the keyboard and the messages are at the bottom.
-With `-keys`, the keys you play light up.
+With `--keys`, the keys you play light up.
 
 The position line gives the bar and the beat, from the start of the song
 and of the section (`bar 21.3` is the third beat of bar 21), so you can
@@ -113,7 +111,7 @@ on the keyboard and copy them into a phrase.
 You do not need to change the arrangement to work on one part of the song.
 The left and right arrows jump to the previous or next section, and space
 loops the section you are hearing until you press it again. With the loop
-and `-watch` together, you fix a bar, save, and hear it at once. When a
+and `--watch` together, you fix a bar, save, and hear it at once. When a
 passage is too fast to follow, `-` slows the song to 75% and then 50% of
 its tempo without changing the pitch, and `+` brings it back. Home goes
 back to the start of the section, End pauses and plays again (the keys
@@ -126,7 +124,7 @@ chooses a track, Enter mutes it, Backspace solos it. Press them again to
 undo.
 
 ```
-musikant -tui -keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --tui --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 ```
 
 Ctrl+C quits and restores the terminal.
@@ -478,7 +476,7 @@ You can try any sound from the keyboard before you use it, without
 writing anything:
 
 ```
-musikant -keys ladderbass stdlib/vintage/monosynths.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --keys ladderbass stdlib/vintage/monosynths.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 ```
 
 To adjust a library sound, `set` changes a voice for the whole song, and
@@ -858,5 +856,5 @@ happens.
 
 [FORMAT.md](FORMAT.md) is the complete reference, with every keyword, its
 arguments and its constraints. [`examples/`](../examples/) has complete
-songs to read and change; `musikant -tui examples/demo.mus | aplay …` is a
+songs to read and change; `musikant play --tui examples/demo.mus | aplay …` is a
 good place to start.
