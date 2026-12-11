@@ -13,7 +13,7 @@ export CGO_ENABLED
 all: check build ## Check the code, then build the binary
 
 build: ## Build the musikant binary into bin/
-	go build -trimpath -o $(BIN_DIR)/$(BIN_NAME) ./cmd/musikant
+	go build -trimpath -o $(BIN_DIR)/$(BIN_NAME) .
 
 install: build ## Install musikant into $(PREFIX)/bin (default ~/.local/bin)
 	install -d $(DESTDIR)$(PREFIX)/bin

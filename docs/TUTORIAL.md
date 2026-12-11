@@ -7,12 +7,19 @@ syntax reference is in [FORMAT.md](FORMAT.md).
 
 ## 1. Build and install
 
-You need Go (the version in `go.mod`); musikant has no other dependencies.
+You need Go (the version in `go.mod`); Go fetches the few libraries
+musikant uses by itself. The quickest way installs the latest release in
+`$GOPATH/bin`, which should be in your PATH:
+
+```
+go install github.com/giterlizzi/musikant@latest
+```
+
 From the project directory:
 
 ```
-go build -o musikant ./cmd/musikant     # the binary in the current directory
-go install ./cmd/musikant               # or in $GOPATH/bin, which should be in your PATH
+go build -o musikant .     # the binary in the current directory
+go install .               # or in $GOPATH/bin
 ```
 
 With `make`, `make build` writes the binary to `bin/`, `make install`
@@ -825,7 +832,7 @@ chmod +x song.mus
 ./song.mus | aplay -f S16_LE -r 44100 -c 2
 ```
 
-It works if `musikant` is in your PATH (`go install ./cmd/musikant`). To
+It works if `musikant` is in your PATH (`go install github.com/giterlizzi/musikant@latest`). To
 pass options, for example to always write a WAV:
 
 ```

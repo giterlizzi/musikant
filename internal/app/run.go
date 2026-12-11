@@ -1,12 +1,7 @@
-// Command musikant renders a .mus score to a WAV file, or to raw PCM on stdout.
-// On stdout it plays while it computes: the first block is out at once.
-//
-//	musikant -o song.wav song.mus
-//	musikant song.mus | aplay -f S16_LE -r 44100 -c 2
-//	musikant -I instruments -o song.wav song.mus
-//	musikant play --watch song.mus | aplay -f S16_LE -r 44100 -c 2
-//	musikant play --tui --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
-package main
+// Package app is the musikant program: the command line, playing a song
+// on stdout or to a WAV, and the live modes with the screen and the keys.
+// The main package at the root of the module only calls Main.
+package app
 
 import (
 	"errors"

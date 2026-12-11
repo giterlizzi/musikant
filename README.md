@@ -57,7 +57,13 @@ On macOS and Windows, use `play` from SoX instead of `aplay`:
 Requires Go 1.27 or later.
 
 ```
-go install ./cmd/musikant     # into $GOPATH/bin
+go install github.com/giterlizzi/musikant@latest   # into $GOPATH/bin
+```
+
+From a clone of the repository:
+
+```
+go install .                  # into $GOPATH/bin
 make install                  # into ~/.local/bin
 ```
 

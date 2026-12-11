@@ -1,4 +1,4 @@
-package main
+package app
 
 // The command line. This is the only file that knows about cobra: the
 // commands call run, playLive and the rest, which take plain values.
@@ -137,7 +137,9 @@ func songVoices(cmd *cobra.Command, args []string, prefix string) ([]string, cob
 	return names, cobra.ShellCompDirectiveNoFileComp
 }
 
-func main() {
+// Main runs the command line with the arguments of the program, and exits
+// with 1 on an error.
+func Main() {
 	if err := newCommand(os.Stdout, os.Stderr).Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "musikant:", err)
 		os.Exit(1)
