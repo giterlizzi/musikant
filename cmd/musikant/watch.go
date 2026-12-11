@@ -504,8 +504,10 @@ func (w *watcher) setRound(at int) {
 	if !w.loop {
 		return
 	}
+	// The start of a section, rounded to a frame, can be a hair before
+	// it: half a frame later is safely in it.
 	parts := w.song.Parts()
-	if i := partAt(parts, float64(at)/sampleRate); i >= 0 {
+	if i := partAt(parts, (float64(at)+0.5)/sampleRate); i >= 0 {
 		w.from, w.end = frame(parts[i].Start), frame(parts[i].End)
 	}
 }

@@ -491,3 +491,23 @@ func TestWatchMixerNeedsATrack(t *testing.T) {
 		t.Errorf("log:\n%s", log.String())
 	}
 }
+
+func TestSetRoundAtARoundedStart(t *testing.T) {
+	// At 116 a section of four bars starts at 12.4137931 s: frame 547448,
+	// which is 12.4137868 s, a hair before it. The round is that section.
+	const song = "tempo 116\nvoice v saw adsr 0 0 1 0.1\npattern p c3 - - - - - - -\n" +
+		"section a\n  track v p*6\nend\nsection b\n  track v p*4\nend\narrangement a b\n"
+	s, err := score.Parse("brano.mus", strings.NewReader(song))
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := frame(s.Parts()[1].Start)
+	if float64(start)/sampleRate >= s.Parts()[1].Start {
+		t.Fatalf("frame %d is not before the start: the test proves nothing", start)
+	}
+	w := &watcher{song: s, loop: true}
+	w.setRound(start)
+	if w.from != start || w.end != frame(s.Parts()[1].End) {
+		t.Errorf("round %d-%d, want b from %d", w.from, w.end, start)
+	}
+}
