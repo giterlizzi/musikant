@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-12
+
+### Added
+
+- Commands: `play [--watch] [--tui] [--keys VOICE [--gate S]]` for the
+  loop, the screen and the keyboard, `version`, and `completion` for bash,
+  zsh, fish and PowerShell, which also completes the voices of the song
+  after `--keys`.
+- `musikant` without arguments lists the commands.
+
+### Changed
+
+- Without a command, musikant plays a song on stdout or writes it to a WAV
+  with `-o`, as before, so shebang lines keep working. The modes that were
+  flags are now flags of `play`, with two dashes: `-watch`, `-tui`, `-keys`
+  and `-gate` become `play --watch`, `play --tui`, `play --keys` and
+  `play --gate`; `-version` becomes `musikant version` or `--version`.
+
+### Fixed
+
+- With the loop on, jumping to a section whose start falls just after a
+  frame (at 116 BPM, for example) no longer loops the section before it.
+
+## [0.1.0] - 2026-12-11
+
+### Added
+
+- The musikscript format: voices, patterns, phrases with durations and
+  bar checks, tracks, sections and arrangement, macros, includes with
+  prefixes, chords by name, transforms, swing, automation and LFOs, song
+  metadata and cover.
+- Synthesis without samples: band-limited oscillators, multi-partial
+  instruments with two-operator FM, resonant filters (12 and 24 dB),
+  filter envelope, formant filter, vocoder, glide and pitch bend, echo,
+  chorus, phaser and a shared reverb.
+- A standard library of voices, instruments and one-bar patterns, built
+  into the binary.
+- Real time: the sound comes out while it is computed; `-watch` reloads
+  the song while it plays, `-keys` plays a voice from the computer
+  keyboard, `-tui` shows the song, the sections, the tracks and the level,
+  with sections, loop, pause, speed, metronome and mixer on the keyboard.
+
+[Unreleased]: https://github.com/giterlizzi/musikant/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/giterlizzi/musikant/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/giterlizzi/musikant/releases/tag/v0.1.0
