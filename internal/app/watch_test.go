@@ -359,6 +359,41 @@ func TestWatchPause(t *testing.T) {
 	}
 }
 
+// midiScript sends notes of a MIDI keyboard after some blocks.
+type midiScript struct {
+	script
+	notes chan midiNote
+	press map[int][]midiNote // after block n
+}
+
+func (m *midiScript) Write(samples []int16) error {
+	err := m.script.Write(samples)
+	for _, n := range m.press[len(m.writes)] {
+		m.notes <- n
+	}
+	return err
+}
+
+func TestWatchMIDI(t *testing.T) {
+	// A song of rests. A key goes down after block 2 and up after block
+	// 12: the note sounds all that time, longer than the gate of the PC
+	// keys, and its release of 50 ms (2205 frames) ends in block 14.
+	path := filepath.Join(t.TempDir(), "brano.mus")
+	if err := os.WriteFile(path, []byte("tempo 120\nvoice v saw adsr 0 0 1 0.05\nphrase rest r:1 r\ntrack v rest\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	notes := make(chan midiNote, 16)
+	out := &midiScript{script: script{t: t, path: path, stop: 20}, notes: notes,
+		press: map[int][]midiNote{2: {{note: 60, velocity: 127, down: true}}, 12: {{note: 60}}}}
+	var log strings.Builder
+	watch(path, nil, out, &log, watchOptions{midi: notes, voice: "v", gate: 0.05})
+	for i, b := range out.writes {
+		if want := i >= 2 && i <= 14; loud(b) != want {
+			t.Errorf("block %d: loud %v, want %v", i, loud(b), want)
+		}
+	}
+}
+
 func TestWatchMetronome(t *testing.T) {
 	// k after the first block: a click on every beat after it, to the frame.
 	// At 120 a beat is 22050 frames; the clicks are what differs from the

@@ -44,7 +44,8 @@ On macOS and Windows, use `play` from SoX instead of `aplay`:
   built into the binary: `use drums`, `use vintage/808`, `use arps`.
 - **Live coding.** `play --watch` reloads the song when a file changes and
   keeps playing the last good version if the new one has errors. `--keys`
-  plays a voice from the computer keyboard. `--tui` shows the song, the
+  plays a voice from the computer keyboard, and `--midi` from a MIDI
+  keyboard (Linux). `--tui` shows the song, the
   section and the step of every track, the level and the CPU load; from
   the keyboard you can jump between sections, loop one, slow down, pause,
   and mute or solo tracks.

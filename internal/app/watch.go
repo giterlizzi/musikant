@@ -66,7 +66,7 @@ type watcher struct {
 	octave    int         // of the c of the lower row of keys
 
 	written int         // frames written since the start
-	pressed map[int]int // the notes of the keys, and the frame they end at
+	pressed map[int]int // the notes of the keys, and the frame they end at; MIDI keys held: no end
 	played  []int       // the last notes of the keys, oldest first
 	failed  string      // the error of the last version saved; "" if it was good
 	source  []string    // the text of the song as last saved, for the screen
@@ -84,6 +84,7 @@ type watchOptions struct {
 	block  int               // frames per block; 0: synth.BlockFrames
 	pace   func(written int) // called after every block; nil: as fast as the player takes it
 	keys   <-chan action     // the keyboard; nil: none
+	midi   <-chan midiNote   // a MIDI keyboard; nil: none
 	voice  string            // the voice the keys play; "": they only quit
 	gate   float64           // seconds a key's note lasts
 	screen *screen           // nil: messages only
@@ -224,15 +225,48 @@ func (w *watcher) readKeys() (quit bool, err error) {
 				note := 12*(w.octave+1) + a.note
 				w.keysStream().Play(liveName, note, keyVelocity, w.gate)
 				w.pressed[note] = w.written + int(w.gate*sampleRate)
-				w.played = append(w.played, note)
-				if len(w.played) > maxPlayed {
-					w.played = w.played[1:]
-				}
+				w.remember(note)
 			}
+		case m, ok := <-w.midi:
+			if !ok {
+				w.midi = nil
+				fmt.Fprintln(w.log, "musikant: the MIDI keyboard is gone")
+				continue
+			}
+			w.playMIDI(m)
 		default:
 			return false, nil
 		}
 	}
+}
+
+// remember keeps a note played, for the screen.
+func (w *watcher) remember(note int) {
+	w.played = append(w.played, note)
+	if len(w.played) > maxPlayed {
+		w.played = w.played[1:]
+	}
+}
+
+// playMIDI plays a key of the MIDI keyboard: the note sounds until the
+// key comes up. The key may come up after the note went to the tail of a
+// round, or into a pause: it is let go everywhere.
+func (w *watcher) playMIDI(m midiNote) {
+	if !m.down {
+		for _, s := range []*synth.Stream{w.stream, w.tail, w.keysOnly} {
+			if s != nil {
+				s.Release(liveName, m.note)
+			}
+		}
+		delete(w.pressed, m.note)
+		return
+	}
+	if !w.liveOK || w.stream == nil {
+		return
+	}
+	w.keysStream().Hold(liveName, m.note, keyVelocity*float64(m.velocity)/127)
+	w.pressed[m.note] = math.MaxInt
+	w.remember(m.note)
 }
 
 // jump goes to the start of the section after the one heard (step 1) or

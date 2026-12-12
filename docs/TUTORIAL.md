@@ -94,6 +94,17 @@ small so that the sound comes out at once. If you hear dropouts, try
 `-B 100000`. To play with no song, a file with a single `voice` line is
 enough.
 
+With a MIDI keyboard, real or virtual, the notes last as long as you hold
+the keys, and play louder or softer with the velocity. On Linux add
+`--midi` with the device of the keyboard:
+
+```
+musikant play --keys lead --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+```
+
+`docs/FORMAT.md` explains how to join a virtual keyboard, such as VMPK, to
+a device.
+
 ### See what is playing
 
 With `--tui` the terminal becomes a screen. The current section and the

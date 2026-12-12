@@ -22,6 +22,7 @@ type liveOptions struct {
 	voice string // the voice of the keys; "" for none
 	gate  float64
 	tui   bool
+	midi  string // the device of a MIDI keyboard; "" for none
 }
 
 // run plays a song on stdout: once, or with live options in a loop,
@@ -60,6 +61,13 @@ func playLive(in string, libDirs []string, out sink.Sink, live liveOptions) erro
 	}
 	if live.voice != "" {
 		opts.block, opts.lead = 256, 1024
+	}
+	if live.midi != "" {
+		notes, err := readMIDI(live.midi)
+		if err != nil {
+			return err
+		}
+		opts.midi = notes
 	}
 	opts.pace = pacer(opts.lead)
 	if live.tui {

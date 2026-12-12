@@ -843,7 +843,7 @@ kick.
 
 ```
 musikant [-I dir]... [-o song.wav] song.mus
-musikant play [--watch] [--tui] [--keys VOICE [--gate S]] song.mus
+musikant play [--watch] [--tui] [--keys VOICE [--gate S] [--midi DEVICE]] song.mus
 musikant version
 musikant completion bash|zsh|fish|powershell
 ```
@@ -964,6 +964,26 @@ flags of a command. A song with a shebang line runs with the first form:
   - Latency: musikant stays 23 ms ahead of the clock; the rest is the
     player's buffer, which should be small: `aplay -B 50000` (50 ms). If
     you hear dropouts, make the buffer larger.
+- `--midi DEVICE`, with `--keys`, also plays the voice from a MIDI
+  keyboard, real or virtual. A MIDI keyboard reports when a key is
+  released, so a note lasts as long as its key is held (at most 60 s),
+  and its velocity (1 to 127) sets how loud it plays, up to 0.8. Notes
+  come from any channel; other messages are ignored.
+  - DEVICE is a file of raw MIDI bytes. On Linux it is the ALSA raw MIDI
+    device of the keyboard, such as `/dev/snd/midiC1D0`. For a virtual
+    keyboard, such as VMPK, load the `snd-virmidi` module, which makes
+    virtual MIDI ports as files, and join the keyboard to one of them
+    with `aconnect`:
+
+    ```
+    sudo modprobe snd-virmidi
+    aconnect -l                       # find VMPK and the VirMIDI port
+    aconnect VMPK:0 VirMIDI:0         # names, or the numbers it lists
+    musikant play --tui --keys lead --midi /dev/snd/midiC1D0 song.mus | aplay ...
+    ```
+
+  - Windows and macOS have no such files yet: there `--midi` is not
+    available.
 - `-I DIR` (`--include`) adds a directory where `use` looks for files,
   for every command. It can be repeated.
 - `musikant version`, or `musikant --version`, prints the version. It is
@@ -983,6 +1003,7 @@ musikant -I sounds -o song.wav song.mus
 musikant play --watch song.mus | aplay -f S16_LE -r 44100 -c 2
 musikant play --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 musikant play --tui --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --keys lead --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 ```
 
 The player is an external program, so musikant works on any system:
