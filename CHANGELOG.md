@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   libraries it uses: sound, whether a track plays them, where they are
   defined and the first sentence of their comment. Completion of `--keys`
   shows the same comment next to each voice.
+- `--keys` takes a list of voices, `--keys bass,lead`: with `--midi`
+  each MIDI channel plays one, and a program change gives a channel any
+  voice of the song, numbered as `musikant voices` lists them. `--keys
+  all`, or `--midi` without `--keys`, readies every voice of the song;
+  Page Up and Page Down change the voice of the computer keyboard, and
+  `--tui` lists the voices on the right, with the one playing marked.
+- `*`, with `--keys` or `--midi`, records what you play and writes it as
+  phrases in `song.takes.mus`: sixteenths, rests, ties and bar lines, at
+  the tempo of the song even when played slower.
 
 ## [0.2.1] - 2026-12-12
 
