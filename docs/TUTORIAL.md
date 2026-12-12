@@ -96,7 +96,8 @@ enough.
 
 To choose a voice to play, `musikant voices song.mus` lists them all,
 with the libraries the song uses: what they are made of, whether a track
-plays them, and the comment written above them.
+plays them, the comment written above them, and the program number
+that picks them from a MIDI keyboard.
 
 With a MIDI keyboard, real or virtual, the notes last as long as you hold
 the keys, and play louder or softer with the velocity. On Linux add
@@ -105,6 +106,17 @@ the keys, and play louder or softer with the velocity. On Linux add
 ```
 musikant play --keys lead --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 ```
+
+With a list of voices each MIDI channel plays one: `--keys bass,lead`
+puts `bass` on channel 1 and `lead` on channel 2. Set a split on the
+keyboard, the left hand on channel 1 and the right on channel 2, and you
+play both. The program change of the keyboard picks any voice of the song
+for its channel, by the number `musikant voices` shows.
+
+You need not name the voices at all: without `--keys`, `--midi` gives
+channel 1 the first voice of the song, channel 2 the second and so on.
+`--keys all` does the same for the computer keyboard. Page Up and Page
+Down then go through the voices, for the computer keyboard and channel 1.
 
 `docs/FORMAT.md` explains how to join a virtual keyboard, such as VMPK, to
 a device.

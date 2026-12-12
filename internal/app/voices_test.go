@@ -22,17 +22,17 @@ func TestListVoices(t *testing.T) {
 	}
 	var out strings.Builder
 	listVoices(&out, s, 0)
-	want := "VOICE  SOUND            PLAYS  FROM          ABOUT\n" +
-		"lead   saw, mono, echo  yes    " + song + ":2  A lead.\n" +
-		"pad    square           -      " + song + ":4  a very long comment about the pad\n"
+	want := "#  VOICE  SOUND            PLAYS  FROM          ABOUT\n" +
+		"1  lead   saw, mono, echo  yes    " + song + ":2  A lead.\n" +
+		"2  pad    square           -      " + song + ":4  a very long comment about the pad\n"
 	want = strings.ReplaceAll(want, "FROM          ", "FROM"+strings.Repeat(" ", len(song)+2+2-4))
 	if out.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", out.String(), want)
 	}
 	// On a narrow terminal the comment is cut.
 	out.Reset()
-	listVoices(&out, s, 45+len(song)) // room for 9 characters of comment
-	if last := strings.Split(strings.TrimSpace(out.String()), "\n")[2]; !strings.HasSuffix(last, "…") || len([]rune(last)) != 45+len(song)-1 {
-		t.Errorf("cut to %d: %q", 45+len(song), last)
+	listVoices(&out, s, 48+len(song)) // room for 9 characters of comment
+	if last := strings.Split(strings.TrimSpace(out.String()), "\n")[2]; !strings.HasSuffix(last, "…") || len([]rune(last)) != 48+len(song)-1 {
+		t.Errorf("cut to %d: %q", 48+len(song), last)
 	}
 }

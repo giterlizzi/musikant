@@ -27,7 +27,8 @@ func TestParseKeys(t *testing.T) {
 		{"-+=", []action{{speed: -1}, {speed: 1}, {speed: 1}}},
 		{"\x1b[H\x1b[F\x1bOH\x1bOF", []action{{restart: true}, {pause: true}, {restart: true}, {pause: true}}},
 		{"\x1b[1~\x1b[4~\x1b[7~\x1b[8~", []action{{restart: true}, {pause: true}, {restart: true}, {pause: true}}},
-		{"\x1b[5~z", []action{note(0)}}, // Page Up: nothing, and the key after it plays
+		{"\x1b[5~\x1b[6~z", []action{{voice: -1}, {voice: 1}, note(0)}}, // Page Up, Page Down
+		{"\x1b[2~z", []action{note(0)}}, // Insert: nothing, and the key after it plays
 		{"\x1b[1", nil},                 // cut short
 		{"kK?", []action{{click: true}, {click: true}, {help: true}}},
 		{"\x1bOP\x1b[11~\x1b[[A", []action{{help: true}, {help: true}, {help: true}}},
@@ -71,7 +72,7 @@ func TestKeysWithoutASong(t *testing.T) {
 	out := &keyScript{script: script{t: t, path: path, stop: 60}, keys: keys,
 		press: map[int][]action{10: {{note: 9, play: true}}, 30: {{octave: 1}, {quit: true}}}}
 	var log strings.Builder
-	err := watch(path, nil, out, &log, watchOptions{keys: keys, voice: "lead", gate: 0.05})
+	err := watch(path, nil, out, &log, watchOptions{keys: keys, voices: []string{"lead"}, gate: 0.05})
 	if err != nil {
 		t.Fatalf("watch: %v", err)
 	}
@@ -108,7 +109,7 @@ func TestKeysOverASong(t *testing.T) {
 	keys := make(chan action, 16)
 	run := func(press map[int][]action) [][]int16 {
 		out := &keyScript{script: script{t: t, path: path, stop: 40}, keys: keys, press: press}
-		watch(path, nil, out, &strings.Builder{}, watchOptions{keys: keys, voice: "v", gate: 0.2})
+		watch(path, nil, out, &strings.Builder{}, watchOptions{keys: keys, voices: []string{"v"}, gate: 0.2})
 		return out.writes
 	}
 	alone, played := run(nil), run(map[int][]action{20: {{note: 7, play: true}}})
@@ -130,7 +131,7 @@ func TestKeysVoiceFollowsTheSong(t *testing.T) {
 	keys := make(chan action, 16)
 	out := &keyScript{script: script{t: t, path: path, stop: 40, edits: map[int]string{1: strings.ReplaceAll(songV1, " v ", " w ") + "\n"}}, keys: keys}
 	var log strings.Builder
-	watch(path, nil, out, &log, watchOptions{keys: keys, voice: "v", gate: 0.2})
+	watch(path, nil, out, &log, watchOptions{keys: keys, voices: []string{"v"}, gate: 0.2})
 	if !strings.Contains(log.String(), `musikant: voice "v" not defined: the keys are silent`) {
 		t.Errorf("log:\n%s", log.String())
 	}

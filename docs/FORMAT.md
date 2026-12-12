@@ -843,7 +843,7 @@ kick.
 
 ```
 musikant [-I dir]... [-o song.wav] song.mus
-musikant play [--watch] [--tui] [--keys VOICE [--gate S] [--midi DEVICE]] song.mus
+musikant play [--watch] [--tui] [--keys VOICE[,VOICE...]|all] [--gate S] [--midi DEVICE] song.mus
 musikant voices song.mus
 musikant version
 musikant completion bash|zsh|fish|powershell
@@ -950,7 +950,12 @@ flags of a command. A song with a shebang line runs with the first form:
   are read as soon as they are pressed, without Enter.
   - The layout is the tracker one: the row `z s x d c v g b h n j m , l .`
     starts at c3, the row `q 2 w 3 e r 5 t 6 y 7 u i 9 o 0 p` at c4.
-  - The up and down arrows move both rows by an octave. The other keys
+  - The up and down arrows move both rows by an octave. Page Up and Page
+    Down give the keys the voice before or after theirs, among all the
+    voices of the song in the order of `musikant voices`.
+  - `--keys all` starts from the first voice of the song: no need to know
+    the names. A voice called `all` is then reached with Page Down.
+  - The other keys
     that are not notes (arrows, space, Home, End, `-`, `+`, `k`, `?`, F1,
     Tab, Enter, Backspace) do what they do with `--tui`. Ctrl+C quits.
   - The terminal does not report when a key is released: every note
@@ -961,15 +966,32 @@ flags of a command. A song with a shebang line runs with the first form:
     tracks: then musikant plays silence and the keys.
   - Keys play at velocity 0.8.
   - With `--tui` the keyboard is on screen and the keys that play light
-    up.
+    up. To the right of the song, when there is room, the voices the
+    keys can play, numbered as their programs: the one of the keys (and
+    of MIDI channel 1) in reverse, the other MIDI channels played beside
+    their voice (`ch 2`). The cover, if any, goes under it when it fits.
   - Latency: musikant stays 23 ms ahead of the clock; the rest is the
     player's buffer, which should be small: `aplay -B 50000` (50 ms). If
     you hear dropouts, make the buffer larger.
 - `--midi DEVICE`, with `--keys`, also plays the voice from a MIDI
   keyboard, real or virtual. A MIDI keyboard reports when a key is
   released, so a note lasts as long as its key is held (at most 60 s),
-  and its velocity (1 to 127) sets how loud it plays, up to 0.8. Notes
-  come from any channel; other messages are ignored.
+  and its velocity (1 to 127) sets how loud it plays, up to 0.8.
+  - With one voice, `--keys lead`, every channel plays it. With a list,
+    `--keys lead,bass,pad`, MIDI channel 1 plays the first voice, channel
+    2 the second and so on; the computer keyboard plays the voice of
+    channel 1, and channels past the list are silent: the first note on
+    one of them says so among the messages. A keyboard with a
+    split, or two keyboards on two channels, plays two voices at once.
+  - Without `--keys`, or with `--keys all`, channel N starts with voice N
+    of `musikant voices`, the one program N would give it.
+  - A program change on a channel gives it another voice: program N is
+    the voice numbered N by `musikant voices`, among all the voices of the
+    song (programs are counted from 1, as keyboards show them). A note
+    held while the program changes ends with the voice it started with.
+    Page Up and Page Down change the voice of channel 1 as well.
+    `--tui` shows the voices of the channels played, besides channel 1.
+  - Other messages (controllers, pitch bend, pressure) are ignored.
   - DEVICE is a file of raw MIDI bytes. On Linux it is the ALSA raw MIDI
     device of the keyboard, such as `/dev/snd/midiC1D0`. For a virtual
     keyboard, such as VMPK, load the `snd-virmidi` module, which makes
@@ -988,7 +1010,8 @@ flags of a command. A song with a shebang line runs with the first form:
 - `-I DIR` (`--include`) adds a directory where `use` looks for files,
   for every command. It can be repeated.
 - `musikant voices song.mus` lists the voices the song can play, its own
-  and those of the files it uses, one per line: the waveform or the
+  and those of the files it uses, one per line, in alphabetical order:
+  the number of the program that chooses it with `--midi`, the waveform or the
   number of partials (with `mono` for a voice with `glide`, and its
   effects), whether a track plays it, the file and line where it is
   defined, and the first sentence of its comment. The comment is the one
@@ -1003,7 +1026,7 @@ flags of a command. A song with a shebang line runs with the first form:
   uncommitted changes. Without git it is `dev`.
 - `musikant completion SHELL` prints the completion script of bash, zsh,
   fish or PowerShell: commands, flags, `.mus` files, and the voices of
-  the song after `--keys`, with their comment where the shell shows it.
+  the song after `--keys` (also after a comma, `--keys lead,`), with their comment where the shell shows it.
   For bash:
   `musikant completion bash > ~/.local/share/bash-completion/completions/musikant`.
 
@@ -1014,6 +1037,8 @@ musikant play --watch song.mus | aplay -f S16_LE -r 44100 -c 2
 musikant play --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 musikant play --tui --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 musikant play --keys lead --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --keys bass,lead --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --tui --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 ```
 
 The player is an external program, so musikant works on any system:

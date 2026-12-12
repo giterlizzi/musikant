@@ -17,12 +17,16 @@ import (
 
 const sampleRate = 44100
 
+// allVoices, given to --keys, plays every voice of the song: a voice
+// with this name is still there with Page Up and Page Down.
+const allVoices = "all"
+
 // liveOptions are what play does with a loop, the keyboard and the screen.
 type liveOptions struct {
-	voice string // the voice of the keys; "" for none
-	gate  float64
-	tui   bool
-	midi  string // the device of a MIDI keyboard; "" for none
+	voices []string // the voices of the keys, one per MIDI channel; none for no keys
+	gate   float64
+	tui    bool
+	midi   string // the device of a MIDI keyboard; "" for none
 }
 
 // run plays a song on stdout: once, or with live options in a loop,
@@ -49,9 +53,12 @@ func run(in string, libDirs []string, live *liveOptions) error {
 // soon. With the keys the blocks are small and it stays just ahead, so
 // that a key is heard at once: what is left is the buffer of the player.
 func playLive(in string, libDirs []string, out sink.Sink, live liveOptions) error {
-	opts := watchOptions{lead: 4 * synth.BlockFrames, voice: live.voice, gate: live.gate}
+	opts := watchOptions{lead: 4 * synth.BlockFrames, voices: live.voices, gate: live.gate}
+	if slices.Equal(live.voices, []string{allVoices}) {
+		opts.voices, opts.all = nil, true
+	}
 	var log io.Writer = os.Stderr
-	if live.voice != "" || live.tui { // the screen needs Ctrl+C to quit cleanly
+	if len(live.voices) > 0 || live.tui { // the screen needs Ctrl+C to quit cleanly
 		keys, restore, err := readKeys()
 		if err != nil {
 			return err
@@ -59,7 +66,7 @@ func playLive(in string, libDirs []string, out sink.Sink, live liveOptions) erro
 		defer restore()
 		opts.keys, log = keys, rawLog{os.Stderr}
 	}
-	if live.voice != "" {
+	if len(live.voices) > 0 {
 		opts.block, opts.lead = 256, 1024
 	}
 	if live.midi != "" {

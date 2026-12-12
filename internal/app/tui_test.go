@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -82,6 +83,54 @@ func TestDrawShowsTheSection(t *testing.T) {
 	}
 	if strings.Contains(screen, reverse+"   5 section uno") {
 		t.Error("the section not playing is in reverse")
+	}
+}
+
+func TestDrawMIDIChannels(t *testing.T) {
+	v := testView()
+	v.channels = []string{"2 bass", "3 pad"}
+	if screen := strings.Join(draw(v, 100, 30), "\n"); !strings.Contains(screen, "keys: v  MIDI 2 bass, 3 pad  octave 3") {
+		t.Errorf("screen:\n%s", screen)
+	}
+}
+
+func TestVoicePanel(t *testing.T) {
+	v := view{voice: "c", voices: []string{"a", "bass", "c", "d", "e"}, channelsOf: map[string][]int{"bass": {2, 4}}}
+	want := []string{
+		dim + "voices  PgUp PgDn" + plain,
+		"  1 a    ",
+		"  2 bass  ch 2,4",
+		reverse + "  3 c    " + plain,
+		"  4 d    ",
+		"  5 e    ",
+	}
+	if got := voicePanel(v, 10); !slices.Equal(got, want) {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
+	}
+	// Three rows: the voices around the chosen one.
+	if got := voicePanel(v, 3); !slices.Equal(got, []string{want[0], want[2], want[3]}) {
+		t.Errorf("3 rows: %q", got)
+	}
+	v.voice = "e"
+	if got := voicePanel(v, 3); !slices.Equal(got, []string{want[0], want[4], reverse + "  5 e    " + plain}) {
+		t.Errorf("3 rows, the last: %q", got)
+	}
+	// A voice not in the song: none in reverse.
+	v.voice = "x"
+	if got := voicePanel(v, 10); slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, reverse) }) {
+		t.Errorf("not in the song: %q", got)
+	}
+}
+
+func TestDrawVoicePanel(t *testing.T) {
+	v := testView()
+	v.voices = []string{"drums", "v"}
+	screen := strings.Join(draw(v, 100, 30), "\n")
+	if !strings.Contains(screen, "voices  PgUp PgDn") || !strings.Contains(screen, reverse+"  2 v     "+plain) {
+		t.Errorf("screen:\n%s", screen)
+	}
+	if screen := strings.Join(draw(v, 60, 30), "\n"); strings.Contains(screen, "PgUp PgDn") {
+		t.Errorf("no room for the panel:\n%s", screen)
 	}
 }
 

@@ -123,10 +123,14 @@ func (s *Stream) openRoom() {
 
 // AddLive adds a voice for notes played live, with Play. It is mixed
 // after the voices of the song, with its own notes: the song may play the
-// same voice in its tracks.
+// same voice in its tracks. A name already added keeps its voice, and
+// the notes it is playing.
 func (s *Stream) AddLive(name string, v Voice) {
 	if s.live == nil {
 		s.live = map[string]*voiceStream{}
+	}
+	if _, ok := s.live[name]; ok {
+		return
 	}
 	vs := newVoiceStream(name, v, nil, s.rate, math.MaxInt)
 	s.live[name] = vs

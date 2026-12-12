@@ -328,7 +328,7 @@ func TestWatchPause(t *testing.T) {
 	out := &keyScript{script: script{t: t, path: path, stop: 30}, keys: keys,
 		press: map[int][]action{10: {{pause: true}}, 12: {{note: 0, play: true}}, 20: {{pause: true}}}}
 	var log strings.Builder
-	watch(path, nil, out, &log, watchOptions{keys: keys, voice: "v", gate: 0.05})
+	watch(path, nil, out, &log, watchOptions{keys: keys, voices: []string{"v"}, gate: 0.05})
 	if !strings.Contains(log.String(), "musikant: paused") || !strings.Contains(log.String(), "musikant: playing again") {
 		t.Errorf("log:\n%s", log.String())
 	}
@@ -359,17 +359,23 @@ func TestWatchPause(t *testing.T) {
 	}
 }
 
-// midiScript sends notes of a MIDI keyboard after some blocks.
+// midiScript sends notes of a MIDI keyboard after some blocks, and keys
+// of the PC.
 type midiScript struct {
 	script
-	notes chan midiNote
-	press map[int][]midiNote // after block n
+	notes   chan midiNote
+	press   map[int][]midiNote // after block n
+	keys    chan action
+	actions map[int][]action // after block n
 }
 
 func (m *midiScript) Write(samples []int16) error {
 	err := m.script.Write(samples)
 	for _, n := range m.press[len(m.writes)] {
 		m.notes <- n
+	}
+	for _, a := range m.actions[len(m.writes)] {
+		m.keys <- a
 	}
 	return err
 }
@@ -386,12 +392,91 @@ func TestWatchMIDI(t *testing.T) {
 	out := &midiScript{script: script{t: t, path: path, stop: 20}, notes: notes,
 		press: map[int][]midiNote{2: {{note: 60, velocity: 127, down: true}}, 12: {{note: 60}}}}
 	var log strings.Builder
-	watch(path, nil, out, &log, watchOptions{midi: notes, voice: "v", gate: 0.05})
+	watch(path, nil, out, &log, watchOptions{midi: notes, voices: []string{"v"}, gate: 0.05})
 	for i, b := range out.writes {
 		if want := i >= 2 && i <= 14; loud(b) != want {
 			t.Errorf("block %d: loud %v, want %v", i, loud(b), want)
 		}
 	}
+}
+
+func TestWatchMIDIChannels(t *testing.T) {
+	// --keys a,b: channel 1 plays a, all on the left, channel 2 b, all on
+	// the right; channel 3 has no voice. A program change gives channel 1
+	// the second voice of the song, b, while its key is held: that note
+	// ends with a, the next one is b.
+	path := filepath.Join(t.TempDir(), "brano.mus")
+	song := "tempo 120\nvoice a saw adsr 0 0 1 0.05 pan -1\nvoice b saw adsr 0 0 1 0.05 pan 1\n" +
+		"phrase rest r:1 r\ntrack a rest\n"
+	if err := os.WriteFile(path, []byte(song), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	notes := make(chan midiNote, 16)
+	out := &midiScript{script: script{t: t, path: path, stop: 20}, notes: notes, press: map[int][]midiNote{
+		2:  {{channel: 0, note: 60, velocity: 100, down: true}, {channel: 1, note: 64, velocity: 100, down: true}},
+		6:  {{channel: 2, note: 67, velocity: 100, down: true}, {channel: 0, program: 2}, {channel: 0, program: 3}},
+		8:  {{channel: 0, note: 60}},
+		10: {{channel: 0, note: 62, velocity: 100, down: true}, {channel: 1, note: 64}},
+		14: {{channel: 0, note: 62}},
+	}}
+	var log strings.Builder
+	watch(path, nil, out, &log, watchOptions{midi: notes, voices: []string{"a", "b"}, gate: 0.05})
+	for i, b := range out.writes {
+		if want := i >= 2 && i <= 10; side(b, 0) != want {
+			t.Errorf("block %d: left %v, want %v", i, side(b, 0), want)
+		}
+		if want := i >= 2 && i <= 16; side(b, 1) != want {
+			t.Errorf("block %d: right %v, want %v", i, side(b, 1), want)
+		}
+	}
+	for _, msg := range []string{"musikant: MIDI channel 1 plays b", "musikant: program 3: the song has 2 voices",
+		"musikant: MIDI channel 3 has no voice: a program change gives it one"} {
+		if !strings.Contains(log.String(), msg) {
+			t.Errorf("no %q in the log:\n%s", msg, log.String())
+		}
+	}
+}
+
+func TestWatchAllVoices(t *testing.T) {
+	// --keys all: channel 1 plays a (left), channel 2 b (right): the voices
+	// of the song by name. Page Down after block 8 gives the PC keys, and
+	// channel 1, the next voice, b: a key of the PC then sounds on the right.
+	path := filepath.Join(t.TempDir(), "brano.mus")
+	song := "tempo 120\nvoice b saw adsr 0 0 1 0.05 pan 1\nvoice a saw adsr 0 0 1 0.05 pan -1\n"
+	if err := os.WriteFile(path, []byte(song), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := &midiScript{script: script{t: t, path: path, stop: 20},
+		notes: make(chan midiNote, 16), keys: make(chan action, 16),
+		press: map[int][]midiNote{
+			2: {{channel: 0, note: 60, velocity: 100, down: true}, {channel: 1, note: 64, velocity: 100, down: true}},
+			4: {{channel: 0, note: 60}, {channel: 1, note: 64}},
+		},
+		actions: map[int][]action{8: {{voice: 1}, {note: 0, play: true}}},
+	}
+	var log strings.Builder
+	watch(path, nil, out, &log, watchOptions{midi: out.notes, keys: out.keys, all: true, gate: 0.05})
+	for i, b := range out.writes {
+		if want := i >= 2 && i <= 6; side(b, 0) != want {
+			t.Errorf("block %d: left %v, want %v", i, side(b, 0), want)
+		}
+		if want := i >= 2 && i <= 6 || i == 8; i <= 8 && side(b, 1) != want {
+			t.Errorf("block %d: right %v, want %v", i, side(b, 1), want)
+		}
+	}
+	if !strings.Contains(log.String(), "musikant: the keys play b") {
+		t.Errorf("log:\n%s", log.String())
+	}
+}
+
+// side tells whether a block sounds on the left (ch 0) or the right (1).
+func side(b []int16, ch int) bool {
+	for i := ch; i < len(b); i += 2 {
+		if b[i] != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func TestWatchMetronome(t *testing.T) {

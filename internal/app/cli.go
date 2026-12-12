@@ -84,10 +84,10 @@ func playCommand(libDirs *[]string) *cobra.Command {
 			if err := checkGate(live.gate); err != nil {
 				return err
 			}
-			if live.midi != "" && live.voice == "" {
-				return errors.New("--midi plays the voice of --keys: name it")
+			if live.midi != "" && len(live.voices) == 0 {
+				live.voices = []string{allVoices}
 			}
-			if !watching && live.voice == "" && !live.tui {
+			if !watching && len(live.voices) == 0 && !live.tui {
 				return run(args[0], *libDirs, nil)
 			}
 			return run(args[0], *libDirs, &live)
@@ -101,9 +101,10 @@ func playCommand(libDirs *[]string) *cobra.Command {
 
 // keyFlags are the flags of the keyboard.
 func keyFlags(cmd *cobra.Command, live *liveOptions) {
-	cmd.Flags().StringVarP(&live.voice, "keys", "k", "", "play `VOICE` with the keyboard of the PC, over the song (with --watch)")
+	cmd.Flags().StringSliceVarP(&live.voices, "keys", "k", nil,
+		"play `VOICE` with the keyboard of the PC, over the song (with --watch); with --midi a list,\none voice per MIDI channel: lead,bass; all: every voice of the song")
 	cmd.Flags().Float64Var(&live.gate, "gate", 0.3, "how long a note of --keys lasts, in `seconds`")
-	cmd.Flags().StringVar(&live.midi, "midi", "", "play the voice of --keys with a MIDI keyboard too: its `DEVICE`, such as /dev/snd/midiC1D0 on Linux")
+	cmd.Flags().StringVar(&live.midi, "midi", "", "play the voices of --keys (all if omitted) with a MIDI keyboard too: its `DEVICE`, such as /dev/snd/midiC1D0 on Linux")
 	_ = cmd.RegisterFlagCompletionFunc("keys", songVoices)
 }
 
@@ -123,8 +124,8 @@ func songFiles(cmd *cobra.Command, args []string, _ string) ([]string, cobra.She
 }
 
 // songVoices completes --keys with the voices of the song, once it is
-// on the line.
-func songVoices(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+// on the line: the last of a list, lead,b.
+func songVoices(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	if len(args) == 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
@@ -133,10 +134,12 @@ func songVoices(cmd *cobra.Command, args []string, prefix string) ([]string, cob
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
+	cut := strings.LastIndex(toComplete, ",") + 1
+	list, prefix := toComplete[:cut], toComplete[cut:]
 	var names []string
 	for _, name := range slices.Sorted(maps.Keys(s.Voices)) {
 		if strings.HasPrefix(name, prefix) {
-			names = append(names, name+"\t"+firstSentence(s.Origins[name].Comment)) // \t: the description
+			names = append(names, list+name+"\t"+firstSentence(s.Origins[name].Comment)) // \t: the description
 		}
 	}
 	return names, cobra.ShellCompDirectiveNoFileComp

@@ -61,16 +61,20 @@ type watcher struct {
 	help     bool          // the screen shows the keys
 
 	watchOptions
-	liveVoice synth.Voice // the voice the keys play, from the last good version
-	liveOK    bool        // whether that version has it
-	octave    int         // of the c of the lower row of keys
+	playable map[string]synth.Voice // the voices of the last good version, for the keys
+	programs []string               // their names by program, from 1: as musikant voices lists them
+	channels [16]string             // the voice of each MIDI channel; the PC keys play the first
+	told     [16]bool               // the channels without a voice that were told so
+	used     [16]bool               // the MIDI channels played, for the screen
+	octave   int                    // of the c of the lower row of keys
 
-	written int         // frames written since the start
-	pressed map[int]int // the notes of the keys, and the frame they end at; MIDI keys held: no end
-	played  []int       // the last notes of the keys, oldest first
-	failed  string      // the error of the last version saved; "" if it was good
-	source  []string    // the text of the song as last saved, for the screen
-	meter   meter       // the level and the load, for the screen
+	written int               // frames written since the start
+	pressed map[int]int       // the notes of the keys, and the frame they end at; MIDI keys held: no end
+	held    map[[2]int]string // the MIDI keys held, by channel and note: the voice they play
+	played  []int             // the last notes of the keys, oldest first
+	failed  string            // the error of the last version saved; "" if it was good
+	source  []string          // the text of the song as last saved, for the screen
+	meter   meter             // the level and the load, for the screen
 
 	// The mixer: by the name of the voice, so that it holds across the
 	// sections, the rounds and the reloads.
@@ -85,7 +89,8 @@ type watchOptions struct {
 	pace   func(written int) // called after every block; nil: as fast as the player takes it
 	keys   <-chan action     // the keyboard; nil: none
 	midi   <-chan midiNote   // a MIDI keyboard; nil: none
-	voice  string            // the voice the keys play; "": they only quit
+	voices []string          // the voices of the keys, one per MIDI channel; none: they only quit
+	all    bool              // the keys play every voice: channel N the Nth, as musikant voices numbers them
 	gate   float64           // seconds a key's note lasts
 	screen *screen           // nil: messages only
 	lead   int               // frames the writing is ahead of what is heard
@@ -109,14 +114,21 @@ const smallFile = 1 << 20
 
 func watch(path string, libDirs []string, out sink.Sink, log io.Writer, opts watchOptions) error {
 	w := &watcher{path: path, libDirs: libDirs, out: out, log: log, files: []string{path}, watchOptions: opts,
-		octave: 3, speed: 1, pressed: map[int]int{}, meter: newMeter(), muted: map[string]bool{}, soloed: map[string]bool{}}
+		octave: 3, speed: 1, pressed: map[int]int{}, held: map[[2]int]string{}, meter: newMeter(), muted: map[string]bool{}, soloed: map[string]bool{}}
 	if w.block == 0 {
 		w.block = synth.BlockFrames
+	}
+	for i := range w.channels { // a voice alone plays on every channel
+		if len(w.voices) == 1 {
+			w.channels[i] = w.voices[0]
+		} else if i < len(w.voices) {
+			w.channels[i] = w.voices[i]
+		}
 	}
 	if err := w.reload(); err != nil {
 		return err
 	}
-	if w.voice != "" && w.screen == nil { // the screen draws the keys
+	if w.hasKeys() && w.screen == nil { // the screen draws the keys
 		fmt.Fprintf(w.log, "musikant: "+keysHelp+"\n", w.octave, w.octave+1)
 	}
 	block := make([]int16, 2*w.block)
@@ -210,20 +222,22 @@ func (w *watcher) readKeys() (quit bool, err error) {
 			case a.click:
 				w.click = !w.click
 				fmt.Fprintf(w.log, "musikant: metronome %s\n", map[bool]string{true: "on", false: "off"}[w.click])
-			case a.help && (!a.play || w.voice == ""): // h plays, with the keys
+			case a.help && (!a.play || !w.hasKeys()): // h plays, with the keys
 				w.help = !w.help
 			case a.track != 0:
 				w.choose(a.track)
 			case a.mute || a.solo:
 				w.mix(a.solo)
+			case a.voice != 0 && w.hasKeys():
+				w.nextVoice(a.voice)
 			case a.octave != 0:
 				w.octave = max(0, min(7, w.octave+a.octave))
 				if w.screen == nil { // the screen shows it
 					fmt.Fprintf(w.log, "musikant: octave %d\n", w.octave)
 				}
-			case a.play && w.liveOK && w.stream != nil:
+			case a.play && w.canPlay(w.channels[0]):
 				note := 12*(w.octave+1) + a.note
-				w.keysStream().Play(liveName, note, keyVelocity, w.gate)
+				w.keysStream().Play(liveName(w.channels[0]), note, keyVelocity, w.gate)
 				w.pressed[note] = w.written + int(w.gate*sampleRate)
 				w.remember(note)
 			}
@@ -248,25 +262,95 @@ func (w *watcher) remember(note int) {
 	}
 }
 
-// playMIDI plays a key of the MIDI keyboard: the note sounds until the
-// key comes up. The key may come up after the note went to the tail of a
-// round, or into a pause: it is let go everywhere.
+// playMIDI plays a key of the MIDI keyboard with the voice of its
+// channel: the note sounds until the key comes up. The key may come up
+// after the note went to the tail of a round, or into a pause: it is let
+// go everywhere, with the voice it went down with.
 func (w *watcher) playMIDI(m midiNote) {
-	if !m.down {
+	key := [2]int{m.channel, m.note}
+	if m.down {
+		w.used[m.channel] = true
+	}
+	switch {
+	case m.program > 0:
+		w.chooseProgram(m.channel, m.program)
+	case !m.down:
+		voice, ok := w.held[key]
+		if !ok {
+			return
+		}
 		for _, s := range []*synth.Stream{w.stream, w.tail, w.keysOnly} {
 			if s != nil {
-				s.Release(liveName, m.note)
+				s.Release(liveName(voice), m.note)
 			}
 		}
+		delete(w.held, key)
 		delete(w.pressed, m.note)
+	case w.canPlay(w.channels[m.channel]):
+		voice := w.channels[m.channel]
+		w.keysStream().Hold(liveName(voice), m.note, keyVelocity*float64(m.velocity)/127)
+		w.held[key] = voice
+		w.pressed[m.note] = math.MaxInt
+		w.remember(m.note)
+	case m.down && w.channels[m.channel] == "" && !w.told[m.channel]:
+		w.told[m.channel] = true
+		fmt.Fprintf(w.log, "musikant: MIDI channel %d has no voice: a program change gives it one\n", m.channel+1)
+	}
+}
+
+// chooseProgram gives a MIDI channel the voice of a program: the voices
+// of the song by name, as musikant voices lists them.
+func (w *watcher) chooseProgram(channel, program int) {
+	if program > len(w.programs) {
+		fmt.Fprintf(w.log, "musikant: program %d: the song has %d voices\n", program, len(w.programs))
 		return
 	}
-	if !w.liveOK || w.stream == nil {
+	w.setVoice(channel, w.programs[program-1])
+	fmt.Fprintf(w.log, "musikant: MIDI channel %d plays %s\n", channel+1, w.channels[channel])
+}
+
+// nextVoice gives the PC keys, and MIDI channel 1, the voice of the song
+// after theirs (step 1) or before it (-1), round the list of musikant
+// voices.
+func (w *watcher) nextVoice(step int) {
+	if len(w.programs) == 0 {
 		return
 	}
-	w.keysStream().Hold(liveName, m.note, keyVelocity*float64(m.velocity)/127)
-	w.pressed[m.note] = math.MaxInt
-	w.remember(m.note)
+	i := slices.Index(w.programs, w.channels[0]) // -1 if none: step 1 gives the first
+	if i < 0 && step < 0 {
+		i = 0
+	}
+	n := len(w.programs)
+	w.setVoice(0, w.programs[(i+step+n)%n])
+	fmt.Fprintf(w.log, "musikant: the keys play %s\n", w.channels[0])
+}
+
+// setVoice gives a MIDI channel a voice; channel 0 is the PC keys too.
+func (w *watcher) setVoice(channel int, voice string) {
+	w.channels[channel] = voice
+	for _, s := range []*synth.Stream{w.stream, w.keysOnly} {
+		if s != nil {
+			w.addLive(s)
+		}
+	}
+}
+
+// hasKeys tells whether the keys play voices, or only quit.
+func (w *watcher) hasKeys() bool { return w.all || len(w.voices) > 0 }
+
+// canPlay tells whether the keys can play a voice now.
+func (w *watcher) canPlay(voice string) bool {
+	_, ok := w.playable[voice]
+	return ok && w.stream != nil
+}
+
+// addLive adds to a stream the voices the keys play.
+func (w *watcher) addLive(s *synth.Stream) {
+	for _, voice := range w.channels {
+		if v, ok := w.playable[voice]; ok {
+			s.AddLive(liveName(voice), v)
+		}
+	}
 }
 
 // jump goes to the start of the section after the one heard (step 1) or
@@ -401,7 +485,7 @@ func (w *watcher) keysStream() *synth.Stream {
 	}
 	if w.keysOnly == nil {
 		w.keysOnly, _ = synth.NewStream(nil, nil, w.song.Room(), sampleRate, 0) // no notes: no error
-		w.keysOnly.AddLive(liveName, w.liveVoice)
+		w.addLive(w.keysOnly)
 	}
 	return w.keysOnly
 }
@@ -563,9 +647,9 @@ func frame(seconds float64) int { return int(math.Round(seconds * sampleRate)) }
 // to copy them into the song.
 const maxPlayed = 16
 
-// liveName is the name of the voice of the keys in the stream; the song
+// liveName is the name in the stream of a voice the keys play; the song
 // cannot have it, names have no spaces.
-const liveName = "keys "
+func liveName(voice string) string { return "keys " + voice }
 
 // keyVelocity leaves room for the song under what the keys play.
 const keyVelocity = 0.8
@@ -576,9 +660,7 @@ func (w *watcher) streamOf(song *score.Score, from int) (*synth.Stream, error) {
 	if err != nil {
 		return nil, err
 	}
-	if w.liveOK {
-		s.AddLive(liveName, w.liveVoice)
-	}
+	w.addLive(s)
 	s.AddLive(clickName, metronome)
 	for name := range song.SynthVoices() { // the mixer holds for the new stream
 		s.Mute(name, w.silent(name))
@@ -623,10 +705,15 @@ func (w *watcher) reload() error {
 	at := float64(w.pos) / sampleRate
 	section, start := played.SectionAt(at)
 	from := int(math.Round(start * sampleRate))
-	if w.voice != "" {
-		w.liveVoice, w.liveOK = s.SynthVoices()[w.voice]
-		if !w.liveOK {
-			fmt.Fprintf(w.log, "musikant: voice %q not defined: the keys are silent\n", w.voice)
+	w.playable, w.programs = s.SynthVoices(), slices.Sorted(maps.Keys(s.Voices))
+	if w.all && w.song == nil { // the first load: channel N plays program N
+		for i := range min(len(w.channels), len(w.programs)) {
+			w.channels[i] = w.programs[i]
+		}
+	}
+	for _, voice := range w.voices {
+		if _, ok := w.playable[voice]; !ok {
+			fmt.Fprintf(w.log, "musikant: voice %q not defined: the keys are silent with it\n", voice)
 		}
 	}
 	next, err := w.streamOf(played, from)
@@ -669,10 +756,21 @@ func (w *watcher) view() view {
 	// What is heard is lead frames behind what is written; across the end
 	// of a round, it is still in the round before.
 	v := view{path: w.path, version: programVersion(), pos: float64(w.heard()) / sampleRate, loop: w.loop,
-		source: w.source, voice: w.voice, voiceOK: w.liveOK, octave: w.octave, gate: w.gate, lit: map[int]bool{},
+		source: w.source, voice: w.channels[0], octave: w.octave, gate: w.gate, lit: map[int]bool{},
 		played: w.played, failed: w.failed,
 		chosen: w.chosen, silent: w.silent, muted: w.muted, soloed: w.soloed,
 		level: w.meter.peak, clipped: w.meter.clipAt >= 0 && w.written-w.meter.clipAt < clipShown, load: w.meter.load}
+	_, v.voiceOK = w.playable[v.voice]
+	v.channelsOf = map[string][]int{}
+	if w.hasKeys() {
+		v.voices = w.programs
+	}
+	for i, voice := range w.channels[1:] {
+		if w.used[i+1] && voice != "" {
+			v.channels = append(v.channels, fmt.Sprintf("%d %s", i+2, voice))
+			v.channelsOf[voice] = append(v.channelsOf[voice], i+2)
+		}
+	}
 	if w.song != nil {
 		v.title, v.tempo, v.parts = w.song.Title, w.song.Tempo, w.song.Parts()
 		v.speed = w.speed

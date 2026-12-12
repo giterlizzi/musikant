@@ -83,4 +83,12 @@ func TestCompleteVoices(t *testing.T) {
 	if !strings.HasPrefix(out, "lead\nlute\n:4\n") {
 		t.Errorf("completion:\n%s", out)
 	}
+	// The last voice of a list.
+	out, err = execute(t, "__complete", "play", song, "--keys", "bass,l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out, "bass,lead\nbass,lute\n:4\n") {
+		t.Errorf("completion of a list:\n%s", out)
+	}
 }

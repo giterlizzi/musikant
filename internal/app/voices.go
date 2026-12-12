@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -23,7 +24,8 @@ func voicesCommand(libDirs *[]string) *cobra.Command {
 		Short: "list the voices of a song: their sound, whether they play, where and what they are",
 		Long: "voices lists every voice a song can play, its own and those of the files it\n" +
 			"uses: the waveform or the partials, whether a track plays it, the file and line\n" +
-			"of its definition, and the first sentence of its comment.",
+			"of its definition, and the first sentence of its comment. The number is the\n" +
+			"program that gives the voice to a channel of the MIDI keyboard of play --midi.",
 		Example:           "  musikant voices song.mus",
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: songFiles,
@@ -49,14 +51,14 @@ func listVoices(w io.Writer, s *score.Score, width int) {
 	for _, e := range s.Events() {
 		playing[e.Voice] = true
 	}
-	rows := [][]string{{"VOICE", "SOUND", "PLAYS", "FROM", "ABOUT"}}
-	for _, name := range slices.Sorted(maps.Keys(s.Voices)) {
+	rows := [][]string{{"#", "VOICE", "SOUND", "PLAYS", "FROM", "ABOUT"}} // #: the program that chooses it on a MIDI keyboard
+	for i, name := range slices.Sorted(maps.Keys(s.Voices)) {
 		o := s.Origins[name]
 		plays := "-"
 		if playing[name] {
 			plays = "yes"
 		}
-		rows = append(rows, []string{name, sound(s.Voices[name], s.Effects[name]), plays,
+		rows = append(rows, []string{strconv.Itoa(i + 1), name, sound(s.Voices[name], s.Effects[name]), plays,
 			fmt.Sprintf("%s:%d", o.File, o.Line), firstSentence(o.Comment)})
 	}
 	sizes := make([]int, len(rows[0])-1) // the last column is not padded

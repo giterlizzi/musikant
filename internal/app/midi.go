@@ -9,13 +9,16 @@ import (
 // and one when it comes up: the notes last as long as the keys are held.
 // It is read from a file of MIDI bytes: on Linux the raw device of ALSA,
 // /dev/snd/midiC1D0, or a port of snd-virmidi joined to a virtual keyboard
-// with aconnect. Only the notes count, on any channel.
+// with aconnect. The notes count, and the program changes, which choose
+// the voice a channel plays; the rest is left out.
 
-// midiNote is a key of a MIDI keyboard, down or up.
+// midiNote is a key of a MIDI keyboard, down or up, or a program change.
 type midiNote struct {
+	channel  int // 0 to 15: the keyboards show 1 to 16
 	note     int // MIDI number: 60 is c4
 	velocity int // 1 to 127 when down
 	down     bool
+	program  int // a program change: 1 to 128, as the keyboards show it; 0 for a key
 }
 
 // midiParser reads MIDI bytes one at a time. It keeps the status of the
@@ -51,12 +54,15 @@ func (p *midiParser) feed(b byte) (midiNote, bool) {
 		return midiNote{}, false
 	}
 	p.n = 0
+	channel := int(p.status & 0x0f)
 	switch p.status & 0xf0 {
 	case 0x90:
 		// A note on with velocity 0 is a note off.
-		return midiNote{note: int(p.data[0]), velocity: int(p.data[1]), down: p.data[1] > 0}, true
+		return midiNote{channel: channel, note: int(p.data[0]), velocity: int(p.data[1]), down: p.data[1] > 0}, true
 	case 0x80:
-		return midiNote{note: int(p.data[0])}, true
+		return midiNote{channel: channel, note: int(p.data[0])}, true
+	case 0xc0:
+		return midiNote{channel: channel, program: int(p.data[0]) + 1}, true
 	}
 	return midiNote{}, false
 }

@@ -114,14 +114,17 @@ type view struct {
 	source      []string                // the lines of the song
 	cover       []string                // the drawing of "cover"; nil: none
 
-	voice    string // the voice of the keys; "" without keys
-	voiceOK  bool
-	octave   int
-	gate     float64
-	lit      map[int]bool // keys sounding: semitones above the c of the lower row
-	played   []int        // the last notes of the keys, oldest first
-	failed   string       // the error of the last version saved; "" if good
-	messages []string
+	voice      string // the voice of the keys; "" without keys
+	voiceOK    bool
+	channels   []string         // the MIDI channels with another voice: "2 bass"
+	voices     []string         // the voices the keys can play, as musikant voices numbers them; nil without keys
+	channelsOf map[string][]int // the MIDI channels played besides 1, by voice
+	octave     int
+	gate       float64
+	lit        map[int]bool // keys sounding: semitones above the c of the lower row
+	played     []int        // the last notes of the keys, oldest first
+	failed     string       // the error of the last version saved; "" if good
+	messages   []string
 }
 
 // draw gives the lines of the screen, each at most width columns.
@@ -157,6 +160,10 @@ func draw(v view, width, height int) []string {
 
 	if v.voice != "" {
 		status := fmt.Sprintf("keys: %s  octave %d  gate %g s  ↑↓: octave", v.voice, v.octave, v.gate)
+		if len(v.channels) > 0 {
+			status = fmt.Sprintf("keys: %s  MIDI %s  octave %d  gate %g s  ↑↓: octave",
+				v.voice, strings.Join(v.channels, ", "), v.octave, v.gate)
+		}
 		if !v.voiceOK {
 			status = fmt.Sprintf("keys: voice %q not in the song", v.voice)
 		}
@@ -182,7 +189,7 @@ func draw(v view, width, height int) []string {
 	if v.help {
 		middle = helpLines(rows)
 	}
-	lines := append(top, beside(middle, v.cover, width)...)
+	lines := append(top, beside(middle, rightColumn(v, len(middle)), width)...)
 	lines = append(lines, bottom...)
 	for i, l := range lines {
 		lines[i] = clip(l, width)
@@ -259,6 +266,7 @@ var helpKeys = [][2]string{
 	{"Enter", "mute the track chosen, or no more"},
 	{"Backspace", "solo the track chosen, or no more"},
 	{"↑  ↓", "octave of the keys (with --keys)"},
+	{"PgUp PgDn", "voice of the keys and of MIDI channel 1"},
 	{"?  F1", "this help, or the song again (h too, without --keys)"},
 	{"Ctrl+C", "quit"},
 }
