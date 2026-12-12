@@ -118,6 +118,12 @@ channel 1 the first voice of the song, channel 2 the second and so on.
 `--keys all` does the same for the computer keyboard. Page Up and Page
 Down then go through the voices, for the computer keyboard and channel 1.
 
+To write down what you play, press `*`, play, and press `*` again: the
+notes go to `song.takes.mus`, next to the song, as a `phrase` with its
+durations rounded to sixteenths, rests, ties and bar lines. Turn on the
+metronome with `k` first, and slow down with `-` if the passage is fast:
+the phrase is written at the real tempo.
+
 `docs/FORMAT.md` explains how to join a virtual keyboard, such as VMPK, to
 a device.
 

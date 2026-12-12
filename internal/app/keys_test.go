@@ -31,6 +31,7 @@ func TestParseKeys(t *testing.T) {
 		{"\x1b[2~z", []action{note(0)}}, // Insert: nothing, and the key after it plays
 		{"\x1b[1", nil},                 // cut short
 		{"kK?", []action{{click: true}, {click: true}, {help: true}}},
+		{"*", []action{{record: true}}},
 		{"\x1bOP\x1b[11~\x1b[[A", []action{{help: true}, {help: true}, {help: true}}},
 		{"\x1b[[Bz", []action{note(0)}}, // F2 on the Linux console: nothing
 		{"hH", []action{{note: 8, play: true, help: true}, {note: 8, play: true, help: true}}},

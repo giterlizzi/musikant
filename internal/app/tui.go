@@ -119,6 +119,7 @@ type view struct {
 	channels   []string         // the MIDI channels with another voice: "2 bass"
 	voices     []string         // the voices the keys can play, as musikant voices numbers them; nil without keys
 	channelsOf map[string][]int // the MIDI channels played besides 1, by voice
+	recording  bool             // a take is being recorded
 	octave     int
 	gate       float64
 	lit        map[int]bool // keys sounding: semitones above the c of the lower row
@@ -166,6 +167,9 @@ func draw(v view, width, height int) []string {
 		}
 		if !v.voiceOK {
 			status = fmt.Sprintf("keys: voice %q not in the song", v.voice)
+		}
+		if v.recording {
+			status = plain + alert + " ● REC " + plain + dim + "  *: end the take  " + status
 		}
 		bottom = append(bottom, rule(width, status))
 		bottom = append(bottom, keyboard(v.octave, v.lit)...)
@@ -267,6 +271,7 @@ var helpKeys = [][2]string{
 	{"Backspace", "solo the track chosen, or no more"},
 	{"↑  ↓", "octave of the keys (with --keys)"},
 	{"PgUp PgDn", "voice of the keys and of MIDI channel 1"},
+	{"*", "record what the keys play, as phrases in song.takes.mus"},
 	{"?  F1", "this help, or the song again (h too, without --keys)"},
 	{"Ctrl+C", "quit"},
 }

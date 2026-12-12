@@ -26,7 +26,7 @@ var keyNotes = map[byte]int{
 
 // keysHelp is printed when the keyboard starts playing.
 const keysHelp = "keys: z s x d c v g b h n j m , l . from c%d, q 2 w 3 e r 5 t 6 y 7 u i 9 o 0 p from c%d;" +
-	" arrows up and down change octave; Page Up and Page Down change voice; " + controlsHelp
+	" arrows up and down change octave; Page Up and Page Down change voice; * records a take; " + controlsHelp
 
 // controlsHelp is what the keys that are not notes do.
 const controlsHelp = "arrows left and right change section; space loops the section; Home goes back to its start;" +
@@ -47,6 +47,7 @@ type action struct {
 	help    bool // the help on the screen, or no more
 	track   int  // +1 or -1: the next or the track before, to mute or solo
 	voice   int  // +1 or -1: the keys play the next voice of the song, or the one before
+	record  bool // record what the keys play, or end the take
 	mute    bool // the track chosen, muted or back
 	solo    bool // the track chosen, alone or no more
 	quit    bool
@@ -128,6 +129,8 @@ func parseKeys(buf []byte) []action {
 			out = append(out, action{speed: 1})
 		case b == 'k' || b == 'K':
 			out = append(out, action{click: true})
+		case b == '*':
+			out = append(out, action{record: true})
 		case b == '?':
 			out = append(out, action{help: true})
 		case b == '\t':

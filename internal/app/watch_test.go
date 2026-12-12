@@ -479,6 +479,34 @@ func side(b []int16, ch int) bool {
 	return false
 }
 
+func TestWatchRecord(t *testing.T) {
+	// Blocks of an eighth at tempo 120. * after block 1 starts the take;
+	// a MIDI key goes down after block 2, on the second beat, and up after
+	// block 4: a quarter. * after block 6 writes the take.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "brano.mus")
+	if err := os.WriteFile(path, []byte("tempo 120\nvoice v saw adsr 0 0 1 0.05\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := &midiScript{script: script{t: t, path: path, stop: 10},
+		notes: make(chan midiNote, 16), keys: make(chan action, 16),
+		press:   map[int][]midiNote{2: {{note: 60, velocity: 100, down: true}}, 4: {{note: 60}}},
+		actions: map[int][]action{1: {{record: true}}, 6: {{record: true}}},
+	}
+	var log strings.Builder
+	watch(path, nil, out, &log, watchOptions{midi: out.notes, keys: out.keys, voices: []string{"v"}, block: 11025})
+	data, err := os.ReadFile(filepath.Join(dir, "brano.takes.mus"))
+	if err != nil {
+		t.Fatalf("%v\n%s", err, log.String())
+	}
+	if !strings.HasSuffix(string(data), "# track v take1\nphrase take1  r:4 c4 r:2 |\n") {
+		t.Errorf("takes:\n%s", data)
+	}
+	if !strings.Contains(log.String(), "musikant: recording") || !strings.Contains(log.String(), "take 1 in ") {
+		t.Errorf("log:\n%s", log.String())
+	}
+}
+
 func TestWatchMetronome(t *testing.T) {
 	// k after the first block: a click on every beat after it, to the frame.
 	// At 120 a beat is 22050 frames; the clicks are what differs from the

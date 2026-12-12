@@ -965,6 +965,30 @@ flags of a command. A song with a shebang line runs with the first form:
     it can play in the tracks too. The file can hold only voices, without
     tracks: then musikant plays silence and the keys.
   - Keys play at velocity 0.8.
+  - `*` records what the keys play, from the PC and from MIDI, on every
+    voice; `*` again ends the take and appends it to `song.takes.mus`,
+    beside the song, as phrases to copy or to `use`:
+
+    ```
+    # take 2, 2026-12-12 20:31: from bar 5 at tempo 135
+    # track lead take2
+    phrase take2  r:4 c4:8 d4 g4 c4:4.~ | c4:8 r r:4 r:2 |
+    ```
+
+    Times are rounded to sixteenths, in bars of 4/4 counted from the
+    start of the song, as the metronome and the screen count them: turn
+    on the metronome (`k`) to play in time. The take starts at the first
+    bar with a note and ends at the end of the last one; a note across a
+    bar line is tied, rests fill up to the beat, and a duration is
+    written only when it changes. Notes that start together are a
+    chord; a note ends where the next one of its voice starts. Played
+    slower (`-`), the take is written at the tempo of the song. With
+    more voices there is a phrase for each (`take2-bass`, `take2-lead`),
+    all over the same bars. The keys of the PC give notes of `--gate`
+    seconds, a MIDI keyboard the time the keys are held. Velocities are
+    not written. Jumping, pausing, changing speed, going back with Home,
+    a reload and Ctrl+C end the take. With `--tui` a red `REC` shows it
+    is recording.
   - With `--tui` the keyboard is on screen and the keys that play light
     up. To the right of the song, when there is room, the voices the
     keys can play, numbered as their programs: the one of the keys (and

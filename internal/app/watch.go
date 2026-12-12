@@ -71,6 +71,7 @@ type watcher struct {
 	written int               // frames written since the start
 	pressed map[int]int       // the notes of the keys, and the frame they end at; MIDI keys held: no end
 	held    map[[2]int]string // the MIDI keys held, by channel and note: the voice they play
+	take    *take             // the recording going on; nil: none
 	played  []int             // the last notes of the keys, oldest first
 	failed  string            // the error of the last version saved; "" if it was good
 	source  []string          // the text of the song as last saved, for the screen
@@ -200,6 +201,7 @@ func (w *watcher) readKeys() (quit bool, err error) {
 		case a := <-w.keys:
 			switch {
 			case a.quit:
+				w.endTake()
 				return true, nil
 			case a.section != 0:
 				if err := w.jump(a.section); err != nil {
@@ -230,6 +232,8 @@ func (w *watcher) readKeys() (quit bool, err error) {
 				w.mix(a.solo)
 			case a.voice != 0 && w.hasKeys():
 				w.nextVoice(a.voice)
+			case a.record && w.hasKeys():
+				w.toggleRecord()
 			case a.octave != 0:
 				w.octave = max(0, min(7, w.octave+a.octave))
 				if w.screen == nil { // the screen shows it
@@ -238,6 +242,9 @@ func (w *watcher) readKeys() (quit bool, err error) {
 			case a.play && w.canPlay(w.channels[0]):
 				note := 12*(w.octave+1) + a.note
 				w.keysStream().Play(liveName(w.channels[0]), note, keyVelocity, w.gate)
+				if w.take != nil {
+					w.take.play(w.channels[0], note, w.written, int(w.gate*sampleRate))
+				}
 				w.pressed[note] = w.written + int(w.gate*sampleRate)
 				w.remember(note)
 			}
@@ -284,12 +291,18 @@ func (w *watcher) playMIDI(m midiNote) {
 				s.Release(liveName(voice), m.note)
 			}
 		}
+		if w.take != nil {
+			w.take.release(voice, m.note, w.written)
+		}
 		delete(w.held, key)
 		delete(w.pressed, m.note)
 	case w.canPlay(w.channels[m.channel]):
 		voice := w.channels[m.channel]
 		w.keysStream().Hold(liveName(voice), m.note, keyVelocity*float64(m.velocity)/127)
 		w.held[key] = voice
+		if w.take != nil {
+			w.take.hold(voice, m.note, w.written)
+		}
 		w.pressed[m.note] = math.MaxInt
 		w.remember(m.note)
 	case m.down && w.channels[m.channel] == "" && !w.told[m.channel]:
@@ -332,6 +345,38 @@ func (w *watcher) setVoice(channel int, voice string) {
 		if s != nil {
 			w.addLive(s)
 		}
+	}
+}
+
+// toggleRecord starts recording what the keys play, or ends the take
+// and writes it beside the song.
+func (w *watcher) toggleRecord() {
+	if w.take != nil {
+		w.endTake()
+		return
+	}
+	if w.song == nil {
+		return
+	}
+	w.take = &take{written: w.written, from: w.pos, tempo: w.song.Tempo}
+	fmt.Fprintf(w.log, "musikant: recording; * again ends the take and writes it in %s\n", takesFile(w.path))
+}
+
+// endTake writes the take going on, if any.
+func (w *watcher) endTake() {
+	t := w.take
+	if t == nil {
+		return
+	}
+	w.take = nil
+	msg, err := writeTake(t, w.written, w.path, time.Now())
+	switch {
+	case err != nil:
+		fmt.Fprintf(w.log, "musikant: the take is lost: %v\n", err)
+	case msg == "":
+		fmt.Fprintln(w.log, "musikant: nothing recorded")
+	default:
+		fmt.Fprintf(w.log, "musikant: %s\n", msg)
 	}
 }
 
@@ -761,7 +806,7 @@ func (w *watcher) view() view {
 		chosen: w.chosen, silent: w.silent, muted: w.muted, soloed: w.soloed,
 		level: w.meter.peak, clipped: w.meter.clipAt >= 0 && w.written-w.meter.clipAt < clipShown, load: w.meter.load}
 	_, v.voiceOK = w.playable[v.voice]
-	v.channelsOf = map[string][]int{}
+	v.channelsOf, v.recording = map[string][]int{}, w.take != nil
 	if w.hasKeys() {
 		v.voices = w.programs
 	}
@@ -793,6 +838,7 @@ func (w *watcher) view() view {
 // fadeOut plays a few more milliseconds of the old song, fading to
 // silence. The tail of the round before goes with it.
 func (w *watcher) fadeOut() error {
+	w.endTake() // what follows is not where the take was going
 	sounding := []*synth.Stream{w.stream, w.tail}
 	if w.paused { // the song stands still: only the keys sound
 		sounding = []*synth.Stream{w.keysOnly, w.tail}
