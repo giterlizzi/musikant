@@ -56,6 +56,19 @@ func (p *polyPlayer) stopAt(frame int) float64 {
 	return end
 }
 
+func (p *polyPlayer) release(pitch int, at float64) {
+	var last *note
+	for _, n := range slices.Concat(p.playing, p.pending) {
+		if n.e.Note == pitch && n.e.Start+n.e.Dur > at && (last == nil || n.order > last.order) {
+			last = n
+		}
+	}
+	if last != nil {
+		last.e.Dur = max(0, at-last.e.Start)
+		last.end = min(p.frames, last.first+int(math.Ceil((last.e.Dur+p.v.Release)*p.rate)))
+	}
+}
+
 // fill adds the notes to bus, whose first sample is frame start.
 func (p *polyPlayer) fill(bus []float64, start int) {
 	stop := start + len(bus)

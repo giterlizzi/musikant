@@ -3,6 +3,7 @@ package synth
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"sync"
 )
@@ -14,16 +15,26 @@ const BlockFrames = 1024
 // Stream renders a song a block at a time, so that it can be heard while
 // it is computed. The blocks join into exactly the bytes of Render.
 type Stream struct {
-	rate   int
-	frames int // the length of the song
-	pos    int // the next frame
-	voices []*voiceStream
-	room   Reverb
-	rooms  []*roomChannel // left and right; none if no voice sends to the reverb
-	live   map[string]*voiceStream
-	master []Ramp // the volume of the whole mix: 1 outside the ramps
+	rate    int
+	frames  int // the length of the song
+	pos     int // the next frame
+	voices  []*voiceStream
+	room    Reverb
+	rooms   []*roomChannel // left and right; none if no voice sends to the reverb
+	live    map[string]*voiceStream
+	master  []Ramp // the volume of the whole mix: 1 outside the ramps
+	held    []held // the live notes held down, waiting for Release
+	stopped bool   // StopAt cut the song: its length is what still sounds
 
 	left, right, sends []float64
+}
+
+// held is a live note held down: the stream lasts while it is, a block
+// at a time, but no longer than until.
+type held struct {
+	vs    *voiceStream
+	note  int
+	until float64 // seconds: its start and HoldLimit
 }
 
 // voiceStream is one voice of a Stream: its notes, then its chain.
@@ -38,6 +49,9 @@ type voiceStream struct {
 		// stopAt leaves out the notes that start at or after frame, and
 		// gives when the notes kept end, release included (seconds).
 		stopAt(frame int) float64
+		// release ends the last note of that pitch still sounding at at
+		// seconds: its release starts there.
+		release(note int, at float64)
 	}
 	stages []stage
 	bus    []float64
@@ -139,11 +153,51 @@ func (s *Stream) PlayAt(name string, note int, velocity, start, dur float64) {
 	r := float64(s.rate)
 	start = max(start, float64(s.pos)/r)
 	vs.notes.add(Event{Note: note, Start: start, Dur: dur, Velocity: velocity, Voice: name})
-	end := start + dur + vs.v.Release + vs.v.tail()
+	s.reach(vs, start+dur)
+}
+
+// reach makes the song last until a note of vs that ends at end seconds
+// has rung out, with its release and its tails.
+func (s *Stream) reach(vs *voiceStream, end float64) {
+	end += vs.v.Release + vs.v.tail()
 	if s.rooms != nil {
 		end += s.room.tail()
 	}
-	s.frames = max(s.frames, int(math.Ceil(end*r)))
+	s.frames = max(s.frames, int(math.Ceil(end*float64(s.rate))))
+}
+
+// HoldLimit is how long a held note lasts at most, if Release never comes:
+// a key whose release was lost does not ring for ever.
+const HoldLimit = 60.0
+
+// Hold starts a note of a live voice at the next frame and holds it until
+// Release, as a key of a MIDI keyboard does. While it is held the song
+// lasts a block at a time: it ends as if the note had been written as
+// long as it was held.
+func (s *Stream) Hold(name string, note int, velocity float64) {
+	vs, ok := s.live[name]
+	if !ok {
+		return
+	}
+	start := float64(s.pos) / float64(s.rate)
+	vs.notes.add(Event{Note: note, Start: start, Dur: HoldLimit, Velocity: velocity, Voice: name})
+	s.held = append(s.held, held{vs: vs, note: note, until: start + HoldLimit})
+	s.reach(vs, start)
+}
+
+// Release lets go of a note started with Hold: its release starts at the
+// next frame, as if it had been written that long. A note not held is
+// left alone.
+func (s *Stream) Release(name string, note int) {
+	i := slices.IndexFunc(s.held, func(h held) bool { return h.vs.name == name && h.note == note })
+	if i < 0 {
+		return
+	}
+	s.held = slices.Delete(s.held, i, i+1)
+	s.live[name].notes.release(note, float64(s.pos)/float64(s.rate))
+	if s.stopped { // its length counted the note held to the limit
+		s.StopAt(math.MaxInt)
+	}
 }
 
 // StopAt leaves out the notes that would start at or after frame: the
@@ -151,6 +205,7 @@ func (s *Stream) PlayAt(name string, note int, velocity, start, dur float64) {
 // room, and then the stream ends. The loop of a section uses it, so that
 // the round before does not play the next section under the new round.
 func (s *Stream) StopAt(frame int) {
+	s.stopped = true
 	frame = max(frame, s.pos) // what has begun goes on
 	length := 0.0
 	for _, vs := range s.voices {
@@ -178,6 +233,11 @@ func (s *Stream) Pos() int { return s.pos }
 // many as fit and as are left. It returns how many frames it wrote: 0 at
 // the end of the song.
 func (s *Stream) Next(out []int16) int {
+	r := float64(s.rate)
+	s.held = slices.DeleteFunc(s.held, func(h held) bool { return h.until <= float64(s.pos)/r })
+	for _, h := range s.held {
+		s.reach(h.vs, min(h.until, float64(s.pos+len(out)/2)/r))
+	}
 	n := min(len(out)/2, s.frames-s.pos)
 	if n <= 0 {
 		return 0

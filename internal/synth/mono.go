@@ -117,6 +117,20 @@ func (m *monoPlayer) stopAt(frame int) float64 {
 	return end
 }
 
+func (m *monoPlayer) release(note int, at float64) {
+	for i := len(m.events) - 1; i >= 0; i-- {
+		e := &m.events[i]
+		if e.Note != note || e.Start+e.Dur <= at {
+			continue
+		}
+		e.Dur = max(0, at-e.Start)
+		if m.started && m.k == i {
+			m.end = min(m.end, m.first+int(math.Ceil((e.Dur+m.v.Release)*m.rate)))
+		}
+		return
+	}
+}
+
 // fill adds the notes to bus, whose first sample is frame start.
 func (m *monoPlayer) fill(bus []float64, start int) {
 	r, v := m.rate, m.v
