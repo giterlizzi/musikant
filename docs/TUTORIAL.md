@@ -94,6 +94,10 @@ small so that the sound comes out at once. If you hear dropouts, try
 `-B 100000`. To play with no song, a file with a single `voice` line is
 enough.
 
+To choose a voice to play, `musikant voices song.mus` lists them all,
+with the libraries the song uses: what they are made of, whether a track
+plays them, and the comment written above them.
+
 With a MIDI keyboard, real or virtual, the notes last as long as you hold
 the keys, and play louder or softer with the velocity. On Linux add
 `--midi` with the device of the keyboard:

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -52,7 +53,7 @@ func newCommand(stdout, stderr io.Writer) *cobra.Command {
 	root.Flags().StringVarP(&out, "output", "o", "", "write a WAV `file` instead of PCM on stdout")
 	root.PersistentFlags().StringArrayVarP(&libDirs, "include", "I", nil, "a `dir` where use looks for files (repeatable)")
 
-	root.AddCommand(playCommand(&libDirs), &cobra.Command{
+	root.AddCommand(playCommand(&libDirs), voicesCommand(&libDirs), &cobra.Command{
 		Use:   "version",
 		Short: "print the version",
 		Args:  cobra.NoArgs,
@@ -133,12 +134,11 @@ func songVoices(cmd *cobra.Command, args []string, prefix string) ([]string, cob
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 	var names []string
-	for name := range s.SynthVoices() {
+	for _, name := range slices.Sorted(maps.Keys(s.Voices)) {
 		if strings.HasPrefix(name, prefix) {
-			names = append(names, name)
+			names = append(names, name+"\t"+firstSentence(s.Origins[name].Comment)) // \t: the description
 		}
 	}
-	slices.Sort(names)
 	return names, cobra.ShellCompDirectiveNoFileComp
 }
 

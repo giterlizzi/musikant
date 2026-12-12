@@ -844,6 +844,7 @@ kick.
 ```
 musikant [-I dir]... [-o song.wav] song.mus
 musikant play [--watch] [--tui] [--keys VOICE [--gate S] [--midi DEVICE]] song.mus
+musikant voices song.mus
 musikant version
 musikant completion bash|zsh|fish|powershell
 ```
@@ -986,6 +987,14 @@ flags of a command. A song with a shebang line runs with the first form:
     available.
 - `-I DIR` (`--include`) adds a directory where `use` looks for files,
   for every command. It can be repeated.
+- `musikant voices song.mus` lists the voices the song can play, its own
+  and those of the files it uses, one per line: the waveform or the
+  number of partials (with `mono` for a voice with `glide`, and its
+  effects), whether a track plays it, the file and line where it is
+  defined, and the first sentence of its comment. The comment is the one
+  at the end of the line, or else the comment lines just above it,
+  without blank lines in between; lines starting with `---` are headings
+  and are left out. On a terminal the comment is cut to its width.
 - `musikant version`, or `musikant --version`, prints the version. It is
   a semantic version that Go stamps into the binary. `go install …@v1.2.0` gives `v1.2.0`. A
   build in a git checkout (`go build`, `go install`, `make`) gives the
@@ -994,7 +1003,8 @@ flags of a command. A song with a shebang line runs with the first form:
   uncommitted changes. Without git it is `dev`.
 - `musikant completion SHELL` prints the completion script of bash, zsh,
   fish or PowerShell: commands, flags, `.mus` files, and the voices of
-  the song after `--keys`. For bash:
+  the song after `--keys`, with their comment where the shell shows it.
+  For bash:
   `musikant completion bash > ~/.local/share/bash-completion/completions/musikant`.
 
 ```
