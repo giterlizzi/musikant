@@ -149,6 +149,7 @@ func TestParse(t *testing.T) {
 			if tt.want.Sections == nil {
 				tt.want.Sections = map[string]Section{}
 			}
+			got.Origins = nil // TestOrigins
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got  %+v\nwant %+v", got, tt.want)
 			}

@@ -220,3 +220,40 @@ func TestLoadFiles(t *testing.T) {
 		t.Errorf("files = %v, want %v", s.Files, want)
 	}
 }
+
+func TestOrigins(t *testing.T) {
+	files := map[string]string{
+		"brano.mus": `# The song: this comment is far from any voice.
+
+# --- Leads ---------------
+# A bright lead,
+# for the theme.
+voice lead saw adsr 0 0 1 0
+voice plain saw adsr 0 0 1 0
+voice short like lead lp 900   # the same, darker
+
+# Forgotten by the blank line.
+
+instrument bell
+  partial sine
+  adsr 0 1 0 1
+end
+use lib as l
+`,
+		"lib.mus": "# A bass.\nvoice bass saw adsr 0 0 1 0\n",
+	}
+	s, err := Load("brano.mus", memory(files), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]Origin{
+		"lead":   {"brano.mus", 6, "A bright lead, for the theme."},
+		"plain":  {"brano.mus", 7, ""},
+		"short":  {"brano.mus", 8, "the same, darker"},
+		"bell":   {"brano.mus", 12, ""},
+		"l.bass": {"lib.mus", 2, "A bass."},
+	}
+	if !maps.Equal(s.Origins, want) {
+		t.Errorf("got  %v\nwant %v", s.Origins, want)
+	}
+}

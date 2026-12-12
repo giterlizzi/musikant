@@ -72,6 +72,7 @@ type Score struct {
 	Reverb *synth.Reverb // the room; nil for the default one
 
 	Voices   map[string]synth.Voice
+	Origins  map[string]Origin   // where each voice is defined
 	Effects  map[string][]Effect // per voice, in order; nil if none
 	LFOs     []LFO               // one per voice and parameter at most
 	Patterns map[string]Pattern
@@ -86,6 +87,15 @@ type Score struct {
 	Cover []string // the drawing of "cover", a line each; nil without one
 
 	Files []string // every file read: the song, its libraries, the WAVs
+}
+
+// Origin is where a voice is defined, and what its comment says: the
+// comment at the end of its line, or else the comment lines just above
+// it, without the headings that start with "---".
+type Origin struct {
+	File    string
+	Line    int
+	Comment string
 }
 
 // Parse reads a score from memory. name is used in error messages, which

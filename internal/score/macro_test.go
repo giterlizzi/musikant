@@ -124,6 +124,7 @@ arrangement s1 s2*2
 		if err != nil {
 			t.Fatalf("%s, written out: %v", tt.name, err)
 		}
+		got.Origins, want.Origins = nil, nil // the lines differ
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n got  %+v\n want %+v", tt.name, got, want)
 		}

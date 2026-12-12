@@ -30,6 +30,7 @@ type loader struct {
 	mac     *openMacro      // between "macro" and its "end", nil elsewhere
 	macros  map[string]macro
 	calls   []string // macros being expanded, to stop recursion
+	comment []string // the comment lines just read, for the next voice
 }
 
 func newLoader(read ReadFunc, libDirs []string) *loader {
@@ -37,6 +38,7 @@ func newLoader(read ReadFunc, libDirs []string) *loader {
 		s: &Score{
 			Tempo:    120,
 			Voices:   map[string]synth.Voice{},
+			Origins:  map[string]Origin{},
 			Patterns: map[string]Pattern{},
 			Sections: map[string]Section{},
 		},
@@ -123,11 +125,16 @@ func (l *loader) line(file string, line int, text, prefix string, library bool) 
 	case l.mac != nil:
 		err = l.macroLine(file, line, text)
 	case len(f) == 0:
+		l.readComment(text)
 		return nil
 	case isCall(f):
 		return l.call(file, line, strings.Join(f, " "), prefix, library)
 	default:
+		comment := l.takeComment(text)
 		err = l.directive(file, line, f, prefix, library)
+		if err == nil && (f[0] == "voice" || f[0] == "instrument") {
+			l.s.Origins[f[1]] = Origin{File: file, Line: line, Comment: comment} // f[1] has the prefix now
+		}
 	}
 
 	var inc *includedError
@@ -138,6 +145,32 @@ func (l *loader) line(file string, line int, text, prefix string, library bool) 
 		return fmt.Errorf("%s:%d: %w", file, line, err)
 	}
 	return nil
+}
+
+// readComment keeps a line with only a comment for the voice that may
+// follow; a blank line forgets the comment.
+func (l *loader) readComment(text string) {
+	text = strings.TrimSpace(text)
+	switch {
+	case text == "":
+		l.comment = nil
+	case !strings.HasPrefix(strings.TrimLeft(text, "# "), "---"): // a heading
+		l.comment = append(l.comment, strings.TrimSpace(strings.TrimLeft(text, "#")))
+	}
+}
+
+// takeComment gives the comment of a line that is not only a comment:
+// the one at its end, or else the lines just above it.
+func (l *loader) takeComment(text string) string {
+	above := strings.Join(slices.DeleteFunc(l.comment, func(s string) bool { return s == "" }), " ")
+	l.comment = nil
+	words := strings.Fields(text)
+	for i, w := range words {
+		if strings.HasPrefix(w, "#") {
+			return strings.TrimSpace(strings.TrimLeft(strings.Join(words[i:], " "), "#"))
+		}
+	}
+	return above
 }
 
 // songOnly are the directives that make a song play: an included file
