@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `play --keys VOICE --midi DEVICE` also plays the voice from a MIDI
+  keyboard, real or virtual (Linux: the ALSA raw MIDI device, such as
+  `/dev/snd/midiC1D0`). Notes last as long as the keys are held and
+  follow their velocity.
+- `musikant voices song.mus` lists the voices a song can play, with the
+  libraries it uses: sound, whether a track plays them, where they are
+  defined and the first sentence of their comment. Completion of `--keys`
+  shows the same comment next to each voice.
+
 ## [0.2.1] - 2026-12-12
 
 ### Fixed
