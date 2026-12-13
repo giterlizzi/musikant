@@ -25,12 +25,14 @@ func newCommand(stdout, stderr io.Writer) *cobra.Command {
 	var libDirs []string
 	var out string
 	root := &cobra.Command{
-		Use:   "musikant [-o song.wav] song.mus",
+		Use:   "musikant [-o song.wav|song.mid] song.mus",
 		Short: "a text-based synthesizer: it plays a musikscript song",
 		Long: "musikant reads a song written in musikscript (.mus) and plays it as raw PCM\n" +
-			"on stdout, for a player such as aplay or SoX, or writes it to a WAV file.",
+			"on stdout, for a player such as aplay or SoX, or writes it to a WAV file, or\n" +
+			"its notes to a MIDI file.",
 		Example: "  musikant song.mus | " + player + "\n" +
 			"  musikant -o song.wav song.mus\n" +
+			"  musikant -o song.mid song.mus\n" +
 			"  musikant play --tui --keys lead song.mus | " + player + " -B 50000",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: songFiles,
@@ -41,7 +43,10 @@ func newCommand(stdout, stderr io.Writer) *cobra.Command {
 			if len(args) == 0 {
 				return cmd.Help()
 			}
-			if out != "" {
+			switch {
+			case isMIDIFile(out):
+				return writeMIDI(args[0], out, libDirs)
+			case out != "":
 				return writeWAV(args[0], out, libDirs)
 			}
 			return run(args[0], libDirs, nil)
@@ -50,7 +55,7 @@ func newCommand(stdout, stderr io.Writer) *cobra.Command {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	root.SetVersionTemplate("musikant {{.Version}}\n")
-	root.Flags().StringVarP(&out, "output", "o", "", "write a WAV `file` instead of PCM on stdout")
+	root.Flags().StringVarP(&out, "output", "o", "", "write a WAV `file` instead of PCM on stdout; a MIDI file if it ends in .mid")
 	root.PersistentFlags().StringArrayVarP(&libDirs, "include", "I", nil, "a `dir` where use looks for files (repeatable)")
 
 	root.AddCommand(playCommand(&libDirs), voicesCommand(&libDirs), &cobra.Command{

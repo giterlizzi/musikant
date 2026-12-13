@@ -7,7 +7,7 @@
 musikant is a text-based sequencer and synthesizer written in Go. You write
 a song in a plain text file, in the **musikscript** format (`.mus`), and
 musikant renders it to a WAV file or plays it through a system audio player
-while it computes. It is built for loop- and sequencer-based electronic
+while it computes; its notes also go to a MIDI file. It is built for loop- and sequencer-based electronic
 music.
 
 ```
@@ -26,6 +26,7 @@ track pad  p1*2 p1*2
 ```
 musikant song.mus | aplay -f S16_LE -r 44100 -c 2             # play
 musikant -o song.wav song.mus                                 # write a WAV file
+musikant -o song.mid song.mus                                 # write a MIDI file
 musikant play --tui song.mus | aplay -f S16_LE -r 44100 -c 2  # screen, reload on save
 ```
 

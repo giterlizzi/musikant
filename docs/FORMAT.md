@@ -100,7 +100,7 @@ Watch out for `~`: in Strudel and TidalCycles it is a rest, here (as in
 LilyPond) it is a tie. The velocity `!1`…`!9` is specific to musikant (MIDI
 uses 0 to 127). There is no standard for the structure of a song (voices,
 tracks, sections): every text-based tool has its own. The standard way to
-move a song elsewhere is a MIDI file, planned as an exporter.
+move a song elsewhere is a MIDI file: `musikant -o song.mid` writes one.
 
 ## Song keywords
 
@@ -842,7 +842,7 @@ kick.
 ## Command line
 
 ```
-musikant [-I dir]... [-o song.wav] song.mus
+musikant [-I dir]... [-o song.wav|song.mid] song.mus
 musikant play [--watch] [--tui] [--keys VOICE[,VOICE...]|all] [--gate S] [--midi DEVICE] song.mus
 musikant voices song.mus
 musikant version
@@ -858,6 +858,26 @@ flags of a command. A song with a shebang line runs with the first form:
   stdout (int16 little-endian, 44100 Hz, stereo), and refuses to when
   stdout is a terminal. The sound comes out while it is computed, one
   block at a time: the player starts at once, even with a long song.
+- `-o FILE.mid` (or `.midi`) writes the notes as a Standard MIDI File
+  instead, to open in a sequencer, a notation program or a DAW:
+  - Format 1, 480 ticks per quarter. The first track has the `title` as
+    its name, the `copyright`, the `tempo` and a 4/4 time signature.
+  - Then a track for each voice that plays, named after it, in the
+    order of the names. Voices with a pitch take channels 1 to 9 and 11
+    to 16 in turn, and start again from 1 after the fifteenth; the
+    percussion voices (`kick`, `snare`, `hihat`, `noise`) all go on
+    channel 10, the drums of General MIDI.
+  - An `x` becomes the General MIDI drum of its sound: bass drum (36),
+    snare (38), closed hi-hat (42), hand clap (39) for `noise`. A
+    percussion note written with a pitch keeps its number. Each voice
+    has its own track, so a sequencer can give it another drum.
+  - The notes are the ones that sound: sections, arrangement, repeats,
+    transforms and swing as in the audio. The velocity `!N` becomes
+    N/9 of 127.
+  - The sound is not in the file: no timbre (no program change: choose
+    the instruments in the program that opens it), filters, effects,
+    automations, pitch bends or glide. A note above g9, the highest of
+    MIDI, is an error.
 - `play` plays the song on stdout, as without a command; its flags add
   the loop, the screen and the keyboard.
 - `play --watch` (`-w`) plays the song on stdout in a loop and reloads it when one of
@@ -1057,6 +1077,7 @@ flags of a command. A song with a shebang line runs with the first form:
 ```
 musikant song.mus | aplay -f S16_LE -r 44100 -c 2
 musikant -I sounds -o song.wav song.mus
+musikant -o song.mid song.mus
 musikant play --watch song.mus | aplay -f S16_LE -r 44100 -c 2
 musikant play --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 musikant play --tui --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
@@ -1082,7 +1103,5 @@ The parser does not accept any of the following today: using them gives
 an error. The syntax of each one is settled when it is implemented, so
 there are no examples here.
 
-- **MIDI export.** It will be part of the command line, not a keyword of
-  the format.
 - **Built-in audio output**, as an alternative to the pipe to an external
   player. It will be part of the command line too.

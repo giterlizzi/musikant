@@ -61,6 +61,10 @@ corrupt the bytes that go through a pipe.
 The examples below use `aplay`. Without it, use `play`, or write a WAV
 with `-o` and open it.
 
+With a name ending in `.mid`, `-o` writes a MIDI file instead: the notes
+of every voice, on a track each, to open in a sequencer, in MuseScore or
+in a DAW. The sound stays in musikant: there you choose new instruments.
+
 ### Compose while listening
 
 With `play --watch`, musikant plays the song in a loop and reloads it
