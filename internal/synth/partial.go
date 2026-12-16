@@ -137,7 +137,7 @@ func (m *fmOperator) strike() { m.index = m.peak }
 
 // vibrato is how far the vibrato moves the pitch t seconds after the start
 // of a note, in semitones.
-func (v Voice) vibrato(t float64) float64 {
+func (v *Voice) vibrato(t float64) float64 {
 	if v.VibratoRate == 0 {
 		return 0
 	}
@@ -150,11 +150,11 @@ func (v Voice) vibrato(t float64) float64 {
 
 // pulsed reports whether the square waves of v have a pulse width of
 // their own.
-func (v Voice) pulsed() bool { return v.PW != 0 || v.PWMRate != 0 }
+func (v *Voice) pulsed() bool { return v.PW != 0 || v.PWMRate != 0 }
 
 // width is the pulse width t seconds after the start of the note: PW,
 // moved by an LFO that starts with the note.
-func (v Voice) width(t float64) float64 {
+func (v *Voice) width(t float64) float64 {
 	w := v.PW
 	if w == 0 {
 		w = 0.5

@@ -21,7 +21,7 @@ func TestEnvelope(t *testing.T) {
 		{0.15, 0.1, 0.75},  // released at the peak, a quarter into release
 	}
 	for _, tt := range tests {
-		got := envelope(v, tt.t, tt.gate)
+		got := envelope(&v, tt.t, tt.gate)
 		if math.Abs(got-tt.want) > 1e-9 {
 			t.Errorf("envelope(t=%v, gate=%v) = %v, want %v", tt.t, tt.gate, got, tt.want)
 		}
@@ -30,10 +30,10 @@ func TestEnvelope(t *testing.T) {
 
 func TestEnvelopeZeroTimes(t *testing.T) {
 	v := Voice{Sustain: 0.3}
-	if got := envelope(v, 0, 1); got != 0.3 {
+	if got := envelope(&v, 0, 1); got != 0.3 {
 		t.Errorf("held with zero attack and decay = %v, want 0.3", got)
 	}
-	if got := envelope(v, 1, 1); got != 0 {
+	if got := envelope(&v, 1, 1); got != 0 {
 		t.Errorf("after release with zero release time = %v, want 0", got)
 	}
 }

@@ -86,7 +86,7 @@ func (p *polyPlayer) fill(bus []float64, start int) {
 			if p.v.FilterOctaves != 0 {
 				x = p.v.noteFilter(&n.lp, x, float64(n.n)/p.rate, p.v.FilterEnv.level(t, n.e.Dur), p.rate)
 			}
-			bus[n.n-start] += x * envelope(p.v, t, n.e.Dur) * n.e.Velocity
+			bus[n.n-start] += x * envelope(&p.v, t, n.e.Dur) * n.e.Velocity
 		}
 	}
 	p.playing = slices.DeleteFunc(p.playing, func(n *note) bool { return n.n >= n.end })
@@ -114,7 +114,7 @@ func (p *polyPlayer) oscillator(n *note) func(t float64) float64 {
 // which moves the cutoff by FilterOctaves times level. It works out the
 // cutoff at every sample, not at the control frames: a filter envelope can
 // open in 2 ms, and a cutoff held for 16 frames changes its attack.
-func (v Voice) noteFilter(f *lowpass, x, now, level, rate float64) float64 {
+func (v *Voice) noteFilter(f *lowpass, x, now, level, rate float64) float64 {
 	cutoff := value(v.Cutoff, v.CutoffAuto, v.CutoffLFO, now, true) * math.Exp2(v.FilterOctaves*level)
 	q := value(v.Q, v.QAuto, v.QLFO, now, false)
 	return f.run(x, cutoff, q, v.Slope, rate)

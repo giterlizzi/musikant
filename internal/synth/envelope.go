@@ -6,11 +6,11 @@ type ADSR struct {
 	Attack, Decay, Sustain, Release float64
 }
 
-func (v Voice) adsr() ADSR { return ADSR{v.Attack, v.Decay, v.Sustain, v.Release} }
+func (v *Voice) adsr() ADSR { return ADSR{v.Attack, v.Decay, v.Sustain, v.Release} }
 
 // envelope is the volume of a note of v, t seconds after its start, held
 // for gate seconds.
-func envelope(v Voice, t, gate float64) float64 { return v.adsr().level(t, gate) }
+func envelope(v *Voice, t, gate float64) float64 { return v.adsr().level(t, gate) }
 
 // monoEnvelope is the volume of a note that starts at level from instead
 // of silence: the attack rises from there, so a note that cuts another
