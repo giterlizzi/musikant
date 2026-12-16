@@ -53,6 +53,7 @@ type watcher struct {
 	end       int           // the frame where a round ends; 0: no rounds
 	loop      bool          // a round is the section playing, not the song
 	tail      *synth.Stream // the round before, still sounding
+	quitAt    int           // once: the frame to quit at, the lead past the tails; 0: not yet
 
 	paused   bool          // the song stands still at pos; the keys still play
 	keysOnly *synth.Stream // the keys during a pause
@@ -93,6 +94,7 @@ type watchOptions struct {
 	keys     <-chan action     // the keyboard; nil: none
 	midi     <-chan midiNote   // a MIDI keyboard; nil: none
 	midiSink *midiSender       // where the MIDI voices play; nil: nowhere
+	once     bool              // play the song once and quit, unless a section is in a loop
 	voices   []string          // the voices of the keys, one per MIDI channel; none: they only quit
 	all      bool              // the keys play every voice: channel N the Nth, as musikant voices numbers them
 	gate     float64           // seconds a key's note lasts
@@ -141,7 +143,21 @@ func watch(path string, libDirs []string, out sink.Sink, log io.Writer, opts wat
 		if quit, err := w.readKeys(); quit || err != nil {
 			return err
 		}
-		if w.end > 0 && w.pos >= w.end {
+		if w.end > 0 && w.pos >= w.end && w.once && !w.loop {
+			// The end, once: the tails ring out, and what was written
+			// is heard before quitting.
+			if w.stream != nil {
+				w.stream.StopAt(w.end)
+				w.tail, w.stream = w.stream, nil
+			}
+			if w.tail == nil && w.quitAt == 0 {
+				w.quitAt = w.pos + w.lead
+			}
+			if w.quitAt > 0 && w.pos >= w.quitAt {
+				w.endTake()
+				return nil
+			}
+		} else if w.end > 0 && w.pos >= w.end {
 			// A new round, over the tail of this one: only the notes begun
 			// ring on, not the section after a loop.
 			w.stream.StopAt(w.end)
@@ -149,8 +165,11 @@ func watch(path string, libDirs []string, out sink.Sink, log io.Writer, opts wat
 			w.stream, _ = w.streamOf(w.song, w.from) // it played: it has no errors
 			w.pos = w.from
 		}
+		if w.pos < w.end {
+			w.quitAt = 0 // a jump back from the end
+		}
 		n := w.block
-		if w.end > 0 && !w.paused {
+		if w.end > 0 && !w.paused && w.pos < w.end {
 			n = min(n, w.end-w.pos) // a round ends at its frame
 		}
 		clear(block[:2*n]) // silence where the stream has nothing more
@@ -699,8 +718,11 @@ func (w *watcher) setRound(at int) {
 // frames ahead. Across the end of a round, it is still in the round before.
 func (w *watcher) heard() int {
 	h := w.pos - w.lead
-	if h < w.from && w.end > 0 {
+	if h < w.from && w.end > 0 && w.written >= w.lead { // not before the first round
 		h += w.end - w.from
+	}
+	if w.end > 0 && w.pos > w.end { // the tails at the end, once
+		h = min(h, w.end)
 	}
 	return max(0, h)
 }
@@ -831,7 +853,7 @@ func (w *watcher) readSource() {
 func (w *watcher) view() view {
 	// What is heard is lead frames behind what is written; across the end
 	// of a round, it is still in the round before.
-	v := view{path: w.path, version: programVersion(), pos: float64(w.heard()) / sampleRate, loop: w.loop,
+	v := view{path: w.path, version: programVersion(), pos: float64(w.heard()) / sampleRate, loop: w.loop, once: w.once,
 		source: w.source, voice: w.channels[0], octave: w.octave, gate: w.gate, lit: map[int]bool{},
 		played: w.played, failed: w.failed,
 		chosen: w.chosen, silent: w.silent, muted: w.muted, soloed: w.soloed,

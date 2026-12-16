@@ -102,6 +102,7 @@ type view struct {
 	help        bool    // the keys in place of the song
 	pos, length float64 // seconds; length 0: the song has no rounds
 	loop        bool    // the section playing in a loop
+	once        bool    // the song ends after the last section
 	level       float64 // the peak of the sound, 0..1
 	clipped     bool    // the sound clipped a moment ago
 	load        float64 // the time of computing over the time of the sound
@@ -231,6 +232,9 @@ func position(v view, width int) string {
 	if i := partAt(v.parts, v.pos); i >= 0 {
 		p, next := v.parts[i], v.parts[(i+1)%len(v.parts)]
 		then := "then " + next.Name
+		if v.once && i == len(v.parts)-1 {
+			then = "then the end"
+		}
 		if v.loop {
 			then = reverse + " loop " + plain
 		}

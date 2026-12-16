@@ -150,6 +150,45 @@ func TestWatchLoop(t *testing.T) {
 	}
 }
 
+func TestWatchOnce(t *testing.T) {
+	// One second as written; the last note rings half a second past it.
+	// Once: the song and its tail, then watch quits by itself.
+	const song = "tempo 120\nvoice v saw adsr 0 0 1 0.5\npattern p c3 e3 g3 c4\ntrack v p\n"
+	path := filepath.Join(t.TempDir(), "brano.mus")
+	if err := os.WriteFile(path, []byte(song), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := &script{t: t, path: path, stop: 1000}
+	lead := 2 * synth.BlockFrames
+	opts := watchOptions{once: true, lead: lead}
+	opts.pace = func(int) {}
+	if err := watch(path, nil, out, &strings.Builder{}, opts); err != nil {
+		t.Fatalf("watch ended with %v, want nil", err)
+	}
+	var got []int16
+	for _, b := range out.writes {
+		got = append(got, b...)
+	}
+	whole, err := render(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The lead is still in the player: the screen waits for it.
+	if len(got) < len(whole)+2*lead {
+		t.Fatalf("%d samples written, want the song (%d) and the lead (%d)", len(got), len(whole), 2*lead)
+	}
+	if !slices.Equal(got[:len(whole)], whole) {
+		t.Error("the song played once differs from the song")
+	}
+	if slices.ContainsFunc(got[len(whole):], func(x int16) bool { return x != 0 }) {
+		t.Error("sound after the tail: a second round")
+	}
+	// The tail is seen to be over a block after its last sound.
+	if len(got) > len(whole)+2*lead+2*2*synth.BlockFrames {
+		t.Errorf("%d samples written, more than two blocks past the song and the lead", len(got))
+	}
+}
+
 func TestReloadRemembersTheError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "brano.mus")
 	w := &watcher{path: path, out: &script{t: t}, log: io.Discard, files: []string{path},
@@ -657,5 +696,21 @@ func TestSetRoundAtARoundedStart(t *testing.T) {
 	w.setRound(start)
 	if w.from != start || w.end != frame(s.Parts()[1].End) {
 		t.Errorf("round %d-%d, want b from %d", w.from, w.end, start)
+	}
+}
+
+func TestHeard(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		w    watcher
+		want int
+	}{
+		{"the start: nothing heard yet", watcher{pos: 1024, end: 44100, written: 1024, lead: 4096}, 0},
+		{"a new round: the end of the one before", watcher{pos: 1024, end: 44100, written: 50000, lead: 4096}, 41028},
+		{"the tails at the end, once", watcher{pos: 50000, end: 44100, written: 50000, lead: 4096}, 44100},
+	} {
+		if got := c.w.heard(); got != c.want {
+			t.Errorf("%s: heard %d, want %d", c.name, got, c.want)
+		}
 	}
 }

@@ -30,6 +30,7 @@ type liveOptions struct {
 	tui    bool
 	midi   string // the device of a MIDI keyboard; "" for none
 	loop   bool   // play in a loop, reloading: --watch, --tui or --keys
+	once   bool   // the loop plays the song once: --once
 
 	midiOut   string  // the device the MIDI voices play on; "" for none
 	midiDelay float64 // milliseconds the MIDI notes go later than the guess, or earlier
@@ -108,7 +109,7 @@ func midiDelay(lead int, ms float64) time.Duration {
 // soon. With the keys the blocks are small and it stays just ahead, so
 // that a key is heard at once: what is left is the buffer of the player.
 func playLive(in string, libDirs []string, out sink.Sink, live liveOptions) error {
-	opts := watchOptions{lead: 4 * synth.BlockFrames, voices: live.voices, gate: live.gate}
+	opts := watchOptions{lead: 4 * synth.BlockFrames, voices: live.voices, gate: live.gate, once: live.once}
 	if slices.Equal(live.voices, []string{allVoices}) {
 		opts.voices, opts.all = nil, true
 	}

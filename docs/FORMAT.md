@@ -869,7 +869,7 @@ kick.
 
 ```
 musikant [-I dir]... [-o song.wav|song.mid] song.mus
-musikant play [--watch] [--tui] [--keys VOICE[,VOICE...]|all] [--gate S] [--midi DEVICE]
+musikant play [--watch] [--tui] [--once] [--keys VOICE[,VOICE...]|all] [--gate S] [--midi DEVICE]
               [--midi-out DEVICE [--midi-delay MS]] song.mus
 musikant voices song.mus
 musikant version
@@ -922,6 +922,11 @@ flags of a command. A song with a shebang line runs with the first form:
   - The file is checked about five times a second. Between saving and
     hearing it there is less than a second, depending on the player's
     buffer.
+- `play --once`, with `--watch`, `--tui` or `--keys`, plays the song once
+  instead of in a loop: at the end the tails ring out and musikant quits.
+  The screen stays on the last section, which shows `then the end`. A
+  section in a loop (space) still repeats until the loop is turned off.
+  It is the way to record a video of the screen (`docs/demo/`).
 - `play --tui` does what `--watch` does and shows what is playing in the
   terminal. It needs a terminal both for the keyboard (Ctrl+C quits) and
   for stderr, where the screen is drawn: stdout stays for the audio.

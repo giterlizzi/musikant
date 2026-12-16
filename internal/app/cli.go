@@ -82,6 +82,7 @@ func playCommand(libDirs *[]string) *cobra.Command {
 			"screen on the terminal and a voice played from the keyboard.",
 		Example: "  musikant play --watch song.mus | " + player + "\n" +
 			"  musikant play --tui --keys lead song.mus | " + player + " -B 50000\n" +
+			"  musikant play --tui --once song.mus | " + player + " -B 50000\n" +
 			"  musikant play --tui --keys lead --midi /dev/snd/midiC1D0 song.mus | " + player + " -B 50000\n" +
 			"  musikant play --watch --midi-out /dev/snd/midiC1D0 song.mus | " + player + " -B 50000",
 		Args:              cobra.ExactArgs(1),
@@ -99,6 +100,7 @@ func playCommand(libDirs *[]string) *cobra.Command {
 	}
 	cmd.Flags().BoolVarP(&watching, "watch", "w", false, "play in a loop, and reload the song when its files change")
 	cmd.Flags().BoolVar(&live.tui, "tui", false, "show the song playing, the keys and the messages (with --watch)")
+	cmd.Flags().BoolVar(&live.once, "once", false, "with --tui, --keys or --watch: play the song once, then quit")
 	keyFlags(cmd, &live)
 	return cmd
 }

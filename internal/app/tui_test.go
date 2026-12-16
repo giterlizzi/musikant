@@ -59,6 +59,16 @@ func TestDrawFits(t *testing.T) {
 	}
 }
 
+func TestDrawTheEnd(t *testing.T) {
+	// Played once, the last section is followed by the end, not the first.
+	v := testView()
+	v.once = true
+	screen := strings.Join(draw(v, 100, 30), "\n")
+	if !strings.Contains(screen, "2/2 (bar 1.3), then the end") {
+		t.Errorf("screen:\n%s\nwant the end after the last section", screen)
+	}
+}
+
 func TestDrawShowsTheSection(t *testing.T) {
 	screen := strings.Join(draw(testView(), 100, 30), "\n")
 	for _, want := range []string{
