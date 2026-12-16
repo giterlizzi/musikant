@@ -80,8 +80,9 @@ func listVoices(w io.Writer, s *score.Score, width int) {
 	}
 }
 
-// sound says what a voice is made of: its waveform or its partials, mono
-// if it glides, and its effects.
+// sound says what a voice is made of: its waveform or its partials, or
+// its MIDI channel; mono if it glides, its General MIDI program and its
+// effects.
 func sound(v synth.Voice, effects []score.Effect) string {
 	parts := []string{v.Wave}
 	if n := len(v.Partials); n > 0 {
@@ -89,6 +90,12 @@ func sound(v synth.Voice, effects []score.Effect) string {
 		if n == 1 {
 			parts[0] = "1 partial"
 		}
+	}
+	if v.Channel != 0 {
+		parts[0] = fmt.Sprintf("MIDI channel %d", v.Channel)
+	}
+	if v.Program != 0 {
+		parts = append(parts, fmt.Sprintf("gm %d", v.Program))
 	}
 	if v.Glide > 0 {
 		parts = append(parts, "mono")

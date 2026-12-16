@@ -141,7 +141,7 @@ func TestInstrumentErrors(t *testing.T) {
 		{"instrument i\n  partial sine\nend x\n", "test.mus:3: usage: end"},
 		{"\ninstrument i\n  partial sine\n", `test.mus:2: instrument "i" without end`},
 		{"instrument i\n  instrument j\n", `test.mus:2: instrument "j" inside instrument "i": missing end`},
-		{"instrument i\n  tempo 90\n", "test.mus:2: tempo not allowed inside an instrument: only partial, adsr, lp, q, hp, vol, pan, send, glide, vowel, fenv, slope, pw, pwm, vibrato and end"},
+		{"instrument i\n  tempo 90\n", "test.mus:2: tempo not allowed inside an instrument: only partial, adsr, lp, q, hp, vol, pan, send, glide, vowel, fenv, slope, pw, pwm, vibrato, gm and end"},
 		{"instrument i\n  voice v saw adsr 0 0 1 0\n", "test.mus:2: voice not allowed inside an instrument"},
 		{"partial sine\n", "test.mus:1: partial outside an instrument"},
 		{"adsr 0 0 1 0\n", "test.mus:1: adsr outside an instrument"},

@@ -215,10 +215,11 @@ func (s *Score) parseSet(args []string) error {
 	}
 	// glide cannot be set: the tracks already read were checked for
 	// chords against the voice as it was.
-	if err := readOptions(&v, args[1:], map[string]bool{}, "", true); err != nil {
+	given := map[string]bool{}
+	if err := readOptions(&v, args[1:], given, "", true); err != nil {
 		return err
 	}
-	if err := checkVoice(&v); err != nil {
+	if err := checkVoice(&v, given); err != nil {
 		return err
 	}
 	s.Voices[args[0]] = v
@@ -227,11 +228,14 @@ func (s *Score) parseSet(args []string) error {
 
 // voice NAME WAVE adsr A D S R [option VALUE]...
 func (s *Score) parseVoice(args []string) error {
+	if len(args) >= 2 && args[1] == "midi" {
+		return s.parseMIDIVoice(args)
+	}
 	if len(args) < 7 || args[2] != "adsr" {
 		if len(args) >= 3 && args[1] == "like" {
 			return s.parseLike(args)
 		}
-		return fmt.Errorf("usage: voice NAME WAVE adsr A D S R %s, or voice NAME like VOICE [option VALUE]...", optionsUsage())
+		return fmt.Errorf("usage: voice NAME WAVE adsr A D S R %s, or voice NAME like VOICE [option VALUE]..., or voice NAME midi CHANNEL [gm PROGRAM]", optionsUsage())
 	}
 	if args[1] == "like" {
 		return s.parseLike(args)
@@ -245,10 +249,39 @@ func (s *Score) parseVoice(args []string) error {
 	}
 
 	v := synth.Voice{Wave: wave}
-	if err := readOptions(&v, args[2:], map[string]bool{}, "", false); err != nil {
+	given := map[string]bool{}
+	if err := readOptions(&v, args[2:], given, "", false); err != nil {
 		return err
 	}
-	if err := checkVoice(&v); err != nil {
+	if err := checkVoice(&v, given); err != nil {
+		return err
+	}
+	s.Voices[name] = v
+	return nil
+}
+
+// voice NAME midi CHANNEL [gm PROGRAM]
+// A voice that an instrument outside plays, on a MIDI channel: a synth
+// or a DAW with play --midi-out, the instrument of a track in a MIDI file.
+func (s *Score) parseMIDIVoice(args []string) error {
+	const usage = "usage: voice NAME midi CHANNEL [gm PROGRAM]"
+	if len(args) < 3 {
+		return fmt.Errorf(usage)
+	}
+	name := args[0]
+	if err := s.newVoiceName(name); err != nil {
+		return err
+	}
+	channel, err := strconv.Atoi(args[2])
+	if err != nil || channel < 1 || channel > 16 {
+		return fmt.Errorf("a MIDI channel goes from 1 to 16, got %s", args[2])
+	}
+	v := synth.Voice{Channel: channel}
+	given := map[string]bool{}
+	if err := readOptions(&v, args[3:], given, "", false); err != nil {
+		return err
+	}
+	if err := checkVoice(&v, given); err != nil {
 		return err
 	}
 	s.Voices[name] = v
@@ -268,10 +301,11 @@ func (s *Score) parseLike(args []string) error {
 		return fmt.Errorf("voice %q not defined", other)
 	}
 	v.Partials = slices.Clone(v.Partials)
-	if err := readOptions(&v, args[3:], map[string]bool{}, "", false); err != nil {
+	given := map[string]bool{}
+	if err := readOptions(&v, args[3:], given, "", false); err != nil {
 		return err
 	}
-	if err := checkVoice(&v); err != nil {
+	if err := checkVoice(&v, given); err != nil {
 		return err
 	}
 	s.Voices[name] = v

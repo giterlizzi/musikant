@@ -67,3 +67,19 @@ func TestWriteErrors(t *testing.T) {
 		}
 	}
 }
+
+// A program goes at the start of its track, after the name: 0xc0 with
+// the channel, then the program counted from 0.
+func TestWriteProgram(t *testing.T) {
+	var b bytes.Buffer
+	s := Song{Tempo: 120, Tracks: []Track{{Name: "p", Channel: 2, Program: 5, Notes: []Note{{Key: 60, Velocity: 100, Start: 0, End: 480}}}}}
+	if err := Write(&b, s); err != nil {
+		t.Fatal(err)
+	}
+	if want := []byte{0xff, 0x03, 1, 'p', 0, 0xc2, 4, 0, 0x92, 60, 100}; !bytes.Contains(b.Bytes(), want) {
+		t.Errorf("% x\nhas no % x", b.Bytes(), want)
+	}
+	if err := Write(&bytes.Buffer{}, Song{Tempo: 120, Tracks: []Track{{Name: "p", Program: 129}}}); err == nil {
+		t.Error("program 129: no error")
+	}
+}

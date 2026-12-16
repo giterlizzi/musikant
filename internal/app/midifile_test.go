@@ -74,3 +74,20 @@ func TestOutputMIDI(t *testing.T) {
 		}
 	}
 }
+
+// A MIDI voice keeps its channel, and no other voice takes it; gm is the
+// program of the track.
+func TestMIDISongChannelsAndPrograms(t *testing.T) {
+	s, err := score.Parse("song.mus", strings.NewReader("tempo 120\nvoice a saw adsr 0 0 1 0 gm 81\nvoice b midi 1 gm 1\n"+
+		"pattern p c4\ntrack a p\ntrack b p\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][2]int{}
+	for _, tr := range midiSong(s).Tracks {
+		got[tr.Name] = [2]int{tr.Channel, tr.Program}
+	}
+	if want := map[string][2]int{"a": {1, 81}, "b": {0, 1}}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("channel and program: got %v, want %v", got, want)
+	}
+}

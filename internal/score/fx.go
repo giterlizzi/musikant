@@ -37,8 +37,10 @@ func (s *Score) parseFx(args []string) error {
 		return fmt.Errorf("usage: fx VOICE echo|chorus|phaser|vocoder [option VALUE]...")
 	}
 	name, kind := args[0], args[1]
-	if _, ok := s.Voices[name]; !ok {
+	if v, ok := s.Voices[name]; !ok {
 		return fmt.Errorf("voice %q not defined", name)
+	} else if v.Channel != 0 {
+		return fmt.Errorf("effect on the MIDI voice %q: the instrument outside makes its sound", name)
 	}
 	spec, ok := effects[kind]
 	if !ok {
@@ -96,8 +98,10 @@ func (l *loader) parseVocoder(args []string) error {
 		return fmt.Errorf(usage)
 	}
 	name, file := args[0], args[2]
-	if _, ok := l.s.Voices[name]; !ok {
+	if v, ok := l.s.Voices[name]; !ok {
 		return fmt.Errorf("voice %q not defined", name)
+	} else if v.Channel != 0 {
+		return fmt.Errorf("effect on the MIDI voice %q: the instrument outside makes its sound", name)
 	}
 	if !strings.EqualFold(filepath.Ext(file), ".wav") {
 		return fmt.Errorf("vocoder needs a .wav file, got %q", file)

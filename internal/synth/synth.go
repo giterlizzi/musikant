@@ -89,6 +89,13 @@ type Voice struct {
 	// times a second, from the start of each note; it grows from nothing
 	// to full in VibratoDelay seconds. VibratoRate 0: none.
 	VibratoRate, VibratoDepth, VibratoDelay float64
+
+	// Channel, 1 to 16, makes it a MIDI voice: an instrument outside
+	// plays its notes, and the stream leaves it silent. 0: oscillators.
+	Channel int
+	// Program is the General MIDI program, 1 to 128, of the instrument
+	// that plays the voice in a MIDI file or outside; 0: none.
+	Program int
 }
 
 // sends reports whether the voice ever reaches the reverb.

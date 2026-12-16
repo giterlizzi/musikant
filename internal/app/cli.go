@@ -82,7 +82,8 @@ func playCommand(libDirs *[]string) *cobra.Command {
 			"screen on the terminal and a voice played from the keyboard.",
 		Example: "  musikant play --watch song.mus | " + player + "\n" +
 			"  musikant play --tui --keys lead song.mus | " + player + " -B 50000\n" +
-			"  musikant play --tui --keys lead --midi /dev/snd/midiC1D0 song.mus | " + player + " -B 50000",
+			"  musikant play --tui --keys lead --midi /dev/snd/midiC1D0 song.mus | " + player + " -B 50000\n" +
+			"  musikant play --watch --midi-out /dev/snd/midiC1D0 song.mus | " + player + " -B 50000",
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: songFiles,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -92,9 +93,7 @@ func playCommand(libDirs *[]string) *cobra.Command {
 			if live.midi != "" && len(live.voices) == 0 {
 				live.voices = []string{allVoices}
 			}
-			if !watching && len(live.voices) == 0 && !live.tui {
-				return run(args[0], *libDirs, nil)
-			}
+			live.loop = watching || len(live.voices) > 0 || live.tui
 			return run(args[0], *libDirs, &live)
 		},
 	}
@@ -109,6 +108,8 @@ func keyFlags(cmd *cobra.Command, live *liveOptions) {
 	cmd.Flags().StringSliceVarP(&live.voices, "keys", "k", nil,
 		"play `VOICE` with the keyboard of the PC, over the song (with --watch); with --midi a list,\none voice per MIDI channel: lead,bass; all: every voice of the song")
 	cmd.Flags().Float64Var(&live.gate, "gate", 0.3, "how long a note of --keys lasts, in `seconds`")
+	cmd.Flags().StringVar(&live.midiOut, "midi-out", "", "play the MIDI voices of the song (voice NAME midi CHANNEL) on an instrument outside:\nthe `DEVICE` it listens on, such as /dev/snd/midiC1D0 on Linux")
+	cmd.Flags().Float64Var(&live.midiDelay, "midi-delay", 0, "send the MIDI notes this many `ms` later (earlier if negative), to meet the sound of the player")
 	cmd.Flags().StringVar(&live.midi, "midi", "", "play the voices of --keys (all if omitted) with a MIDI keyboard too: its `DEVICE`, such as /dev/snd/midiC1D0 on Linux")
 	_ = cmd.RegisterFlagCompletionFunc("keys", songVoices)
 }

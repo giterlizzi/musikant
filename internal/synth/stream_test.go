@@ -239,3 +239,26 @@ func TestStreamMute(t *testing.T) {
 		}
 	}
 }
+
+// A MIDI voice is played outside: the stream has its notes and leaves it
+// silent, and its live notes too.
+func TestStreamMIDIVoiceIsSilent(t *testing.T) {
+	voices := map[string]Voice{"piano": {Channel: 1}}
+	events := []Event{{Note: 60, Start: 0, Dur: 0.1, Velocity: 1, Voice: "piano"}}
+	s, err := NewStream(events, voices, Reverb{}, 1000, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.AddLive("keys piano", voices["piano"])
+	s.Play("keys piano", 60, 1, 0.05)
+	out := make([]int16, 2*s.Frames())
+	s.Next(out)
+	if s.Frames() == 0 {
+		t.Error("no length: the notes of a MIDI voice are part of the song")
+	}
+	for i, x := range out {
+		if x != 0 {
+			t.Fatalf("sample %d is %d", i, x)
+		}
+	}
+}

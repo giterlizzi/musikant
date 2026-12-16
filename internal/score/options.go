@@ -68,6 +68,14 @@ var options = []option{
 	}},
 	{name: "pwm", values: "HZ DEPTH", read: parsePWM},
 	{name: "vibrato", values: "HZ CENTS [DELAY]", read: parseVibrato},
+	{name: "gm", values: "PROGRAM", read: func(v *synth.Voice, a []string) error {
+		n, err := strconv.Atoi(a[0])
+		if err != nil || n < 1 || n > 128 {
+			return fmt.Errorf("gm is a General MIDI program, from 1 to 128, got %s", a[0])
+		}
+		v.Program = n
+		return nil
+	}},
 }
 
 func init() {
@@ -146,8 +154,17 @@ func readOptions(v *synth.Voice, opts []string, given map[string]bool, owner str
 }
 
 // checkVoice checks the options of a complete voice against each other,
-// and gives q its default.
-func checkVoice(v *synth.Voice) error {
+// and gives q its default. given are the options read last: a MIDI voice
+// takes only gm, the sound is made outside.
+func checkVoice(v *synth.Voice, given map[string]bool) error {
+	if v.Channel != 0 {
+		for _, o := range options {
+			if given[o.name] && o.name != "gm" {
+				return fmt.Errorf("%s on a MIDI voice: the instrument outside makes its sound, only gm applies", o.name)
+			}
+		}
+		return nil
+	}
 	if v.Cutoff == 0 {
 		switch {
 		case v.Q != 0:

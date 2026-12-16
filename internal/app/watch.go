@@ -68,14 +68,16 @@ type watcher struct {
 	used     [16]bool               // the MIDI channels played, for the screen
 	octave   int                    // of the c of the lower row of keys
 
-	written int               // frames written since the start
-	pressed map[int]int       // the notes of the keys, and the frame they end at; MIDI keys held: no end
-	held    map[[2]int]string // the MIDI keys held, by channel and note: the voice they play
-	take    *take             // the recording going on; nil: none
-	played  []int             // the last notes of the keys, oldest first
-	failed  string            // the error of the last version saved; "" if it was good
-	source  []string          // the text of the song as last saved, for the screen
-	meter   meter             // the level and the load, for the screen
+	written  int               // frames written since the start
+	pressed  map[int]int       // the notes of the keys, and the frame they end at; MIDI keys held: no end
+	held     map[[2]int]string // the MIDI keys held, by channel and note: the voice they play
+	take     *take             // the recording going on; nil: none
+	midiOut  *midiVoices       // the MIDI voices of the song playing
+	toldMIDI bool              // the MIDI voices without --midi-out were told so
+	played   []int             // the last notes of the keys, oldest first
+	failed   string            // the error of the last version saved; "" if it was good
+	source   []string          // the text of the song as last saved, for the screen
+	meter    meter             // the level and the load, for the screen
 
 	// The mixer: by the name of the voice, so that it holds across the
 	// sections, the rounds and the reloads.
@@ -86,15 +88,16 @@ type watcher struct {
 
 // watchOptions are what watch does beyond playing the song.
 type watchOptions struct {
-	block  int               // frames per block; 0: synth.BlockFrames
-	pace   func(written int) // called after every block; nil: as fast as the player takes it
-	keys   <-chan action     // the keyboard; nil: none
-	midi   <-chan midiNote   // a MIDI keyboard; nil: none
-	voices []string          // the voices of the keys, one per MIDI channel; none: they only quit
-	all    bool              // the keys play every voice: channel N the Nth, as musikant voices numbers them
-	gate   float64           // seconds a key's note lasts
-	screen *screen           // nil: messages only
-	lead   int               // frames the writing is ahead of what is heard
+	block    int               // frames per block; 0: synth.BlockFrames
+	pace     func(written int) // called after every block; nil: as fast as the player takes it
+	keys     <-chan action     // the keyboard; nil: none
+	midi     <-chan midiNote   // a MIDI keyboard; nil: none
+	midiSink *midiSender       // where the MIDI voices play; nil: nowhere
+	voices   []string          // the voices of the keys, one per MIDI channel; none: they only quit
+	all      bool              // the keys play every voice: channel N the Nth, as musikant voices numbers them
+	gate     float64           // seconds a key's note lasts
+	screen   *screen           // nil: messages only
+	lead     int               // frames the writing is ahead of what is heard
 }
 
 // stamp tells whether a file changed: an editor may save it in a few
@@ -172,6 +175,7 @@ func watch(path string, libDirs []string, out sink.Sink, log io.Writer, opts wat
 			}
 		}
 		w.meter.measure(block[:2*n], w.written, time.Since(began))
+		w.sendMIDI(n)
 		if err := w.out.Write(block[:2*n]); err != nil {
 			return err
 		}
@@ -241,7 +245,12 @@ func (w *watcher) readKeys() (quit bool, err error) {
 				}
 			case a.play && w.canPlay(w.channels[0]):
 				note := 12*(w.octave+1) + a.note
-				w.keysStream().Play(liveName(w.channels[0]), note, keyVelocity, w.gate)
+				if c, ok := w.midiVoice(w.channels[0]); ok {
+					w.midiSink.send(midiMsg{w.written, noteOn(c, note, keyVelocity)},
+						midiMsg{w.written + int(w.gate*sampleRate), noteOff(c, note)})
+				} else {
+					w.keysStream().Play(liveName(w.channels[0]), note, keyVelocity, w.gate)
+				}
 				if w.take != nil {
 					w.take.play(w.channels[0], note, w.written, int(w.gate*sampleRate))
 				}
@@ -291,6 +300,9 @@ func (w *watcher) playMIDI(m midiNote) {
 				s.Release(liveName(voice), m.note)
 			}
 		}
+		if c, ok := w.midiVoice(voice); ok {
+			w.midiSink.send(midiMsg{w.written, noteOff(c, m.note)})
+		}
 		if w.take != nil {
 			w.take.release(voice, m.note, w.written)
 		}
@@ -298,7 +310,11 @@ func (w *watcher) playMIDI(m midiNote) {
 		delete(w.pressed, m.note)
 	case w.canPlay(w.channels[m.channel]):
 		voice := w.channels[m.channel]
-		w.keysStream().Hold(liveName(voice), m.note, keyVelocity*float64(m.velocity)/127)
+		if c, ok := w.midiVoice(voice); ok {
+			w.midiSink.send(midiMsg{w.written, noteOn(c, m.note, float64(m.velocity)/127)})
+		} else {
+			w.keysStream().Hold(liveName(voice), m.note, keyVelocity*float64(m.velocity)/127)
+		}
 		w.held[key] = voice
 		if w.take != nil {
 			w.take.hold(voice, m.note, w.written)
@@ -383,10 +399,11 @@ func (w *watcher) endTake() {
 // hasKeys tells whether the keys play voices, or only quit.
 func (w *watcher) hasKeys() bool { return w.all || len(w.voices) > 0 }
 
-// canPlay tells whether the keys can play a voice now.
+// canPlay tells whether the keys can play a voice now: a MIDI voice
+// needs somewhere to go.
 func (w *watcher) canPlay(voice string) bool {
-	_, ok := w.playable[voice]
-	return ok && w.stream != nil
+	v, ok := w.playable[voice]
+	return ok && w.stream != nil && (v.Channel == 0 || w.midiSink != nil)
 }
 
 // addLive adds to a stream the voices the keys play.
@@ -721,6 +738,11 @@ func mix(a, b int16) int16 {
 // check reloads the song when its files changed, and have stayed the same
 // since the last look: the save is over.
 func (w *watcher) check() error {
+	if w.midiSink != nil {
+		if err := w.midiSink.failed(); err != nil {
+			fmt.Fprintf(w.log, "musikant: the MIDI out is gone: %v\n", err)
+		}
+	}
 	now := stamps(w.files)
 	stable := maps.Equal(now, w.last)
 	w.last = now
@@ -759,6 +781,12 @@ func (w *watcher) reload() error {
 	for _, voice := range w.voices {
 		if _, ok := w.playable[voice]; !ok {
 			fmt.Fprintf(w.log, "musikant: voice %q not defined: the keys are silent with it\n", voice)
+		}
+	}
+	if w.midiSink == nil && !w.toldMIDI {
+		if msg := noMIDIOut(s); msg != "" {
+			fmt.Fprintf(w.log, "musikant: %s\n", msg)
+			w.toldMIDI = true
 		}
 	}
 	next, err := w.streamOf(played, from)
@@ -863,7 +891,39 @@ func (w *watcher) fadeOut() error {
 		block[2*i] = int16(math.Round(float64(block[2*i]) * gain))
 		block[2*i+1] = int16(math.Round(float64(block[2*i+1]) * gain))
 	}
+	w.written += fadeFrames // the MIDI out counts the frames heard
 	return w.out.Write(block)
+}
+
+// sendMIDI sends the notes of the MIDI voices in the n frames about to
+// be written; a new version of the song, or the speed, gives the
+// channels their programs again. In a pause they are silent.
+func (w *watcher) sendMIDI(n int) {
+	if w.midiSink == nil {
+		return
+	}
+	w.midiSink.begin()
+	var msgs []midiMsg
+	if w.midiOut == nil || w.midiOut.song != w.song {
+		if w.midiOut != nil {
+			msgs = w.midiOut.cut(w.written)
+		}
+		w.midiOut = newMIDIVoices(w.song)
+		msgs = append(msgs, w.midiOut.programs(w.written)...)
+	}
+	if w.paused || w.stream == nil {
+		msgs = append(msgs, w.midiOut.cut(w.written)...)
+	} else {
+		msgs = append(msgs, w.midiOut.play(w.pos, n, w.written, w.silent)...)
+	}
+	w.midiSink.send(msgs...)
+}
+
+// midiVoice tells whether a voice of the keys is a MIDI voice, and its
+// channel.
+func (w *watcher) midiVoice(voice string) (channel int, ok bool) {
+	c := w.playable[voice].Channel
+	return c, c != 0
 }
 
 func stamps(files []string) map[string]stamp {

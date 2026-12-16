@@ -111,7 +111,7 @@ func (l *loader) closeInstrument() error {
 	if !in.given["adsr"] {
 		return fmt.Errorf("instrument %q has no adsr", in.name)
 	}
-	if err := checkVoice(&in.voice); err != nil {
+	if err := checkVoice(&in.voice, in.given); err != nil {
 		return fmt.Errorf("instrument %q: %v", in.name, err)
 	}
 	l.s.Voices[in.name] = in.voice

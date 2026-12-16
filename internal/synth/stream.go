@@ -71,7 +71,7 @@ func NewStream(events []Event, voices map[string]Voice, room Reverb, rate, from 
 		}
 		length = max(length, e.Start+e.Dur+v.Release+v.tail())
 		reverb = reverb || v.sends()
-		if int(math.Round(e.Start*float64(rate))) >= from {
+		if v.Channel == 0 && int(math.Round(e.Start*float64(rate))) >= from { // a MIDI voice sounds outside
 			byVoice[e.Voice] = append(byVoice[e.Voice], e)
 		}
 	}
@@ -129,7 +129,7 @@ func (s *Stream) AddLive(name string, v Voice) {
 	if s.live == nil {
 		s.live = map[string]*voiceStream{}
 	}
-	if _, ok := s.live[name]; ok {
+	if _, ok := s.live[name]; ok || v.Channel != 0 { // a MIDI voice sounds outside
 		return
 	}
 	vs := newVoiceStream(name, v, nil, s.rate, math.MaxInt)

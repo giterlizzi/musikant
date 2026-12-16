@@ -75,6 +75,8 @@ func (s *Score) automatable(voice, param, what string) error {
 		return fmt.Errorf("voice %q not defined", voice)
 	}
 	switch {
+	case v.Channel != 0:
+		return fmt.Errorf("%s.%s cannot be %s: %s is a MIDI voice, the instrument outside makes its sound", voice, param, what, voice)
 	case !slices.Contains([]string{"lp", "q", "hp", "vol", "pan", "send", "vowel"}, param):
 		return fmt.Errorf("parameter %q cannot be %s: use lp, q, hp, vol, pan, send or vowel", param, what)
 	case param == "vowel" && v.Vowel == 0:

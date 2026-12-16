@@ -37,8 +37,10 @@ func isMIDIFile(path string) bool {
 }
 
 // midiSong makes a song a MIDI file: a track per voice that plays, in
-// the order of their names. The voices with a pitch take the channels in
-// turn, round them past the fifteenth; the drums are all on channel 10.
+// the order of their names, with the program of its gm. A MIDI voice
+// keeps its channel; the other voices with a pitch take the channels
+// left in turn, round them when there are more voices; the drums are all
+// on channel 10.
 func midiSong(s *score.Score) smf.Song {
 	byVoice := map[string][]synth.Event{}
 	for _, e := range s.Events() {
@@ -46,17 +48,32 @@ func midiSong(s *score.Score) smf.Song {
 	}
 	tick := func(seconds float64) int { return int(math.Round(seconds * s.Tempo / 60 * smf.PPQ)) }
 	voices := s.SynthVoices()
+	taken := map[int]bool{drumChannel: true}
+	for name := range byVoice {
+		if c := voices[name].Channel; c != 0 {
+			taken[c-1] = true
+		}
+	}
+	var free []int
+	for c := range 16 {
+		if !taken[c] {
+			free = append(free, c)
+		}
+	}
+	if len(free) == 0 {
+		free = []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15} // they all share
+	}
 	song := smf.Song{Title: s.Title, Copyright: s.Copyright, Tempo: s.Tempo}
 	pitched := 0
 	for _, name := range slices.Sorted(maps.Keys(byVoice)) {
 		v := voices[name]
 		drum := len(v.Partials) == 0 && synth.IsDrum(v.Wave)
-		t := smf.Track{Name: name, Channel: drumChannel}
-		if !drum {
-			t.Channel = pitched % 15
-			if t.Channel >= drumChannel {
-				t.Channel++
-			}
+		t := smf.Track{Name: name, Channel: drumChannel, Program: v.Program}
+		switch {
+		case v.Channel != 0:
+			t.Channel = v.Channel - 1
+		case !drum:
+			t.Channel = free[pitched%len(free)]
 			pitched++
 		}
 		for _, e := range byVoice[name] {

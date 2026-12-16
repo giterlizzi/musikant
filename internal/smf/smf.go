@@ -28,6 +28,7 @@ type Song struct {
 type Track struct {
 	Name    string
 	Channel int // 0 to 15: 9 is the drums of General MIDI
+	Program int // 1 to 128, the instrument of General MIDI, given at the start; 0: none
 	Notes   []Note
 }
 
@@ -67,8 +68,14 @@ func Write(w io.Writer, s Song) error {
 		if t.Channel < 0 || t.Channel > 15 {
 			return fmt.Errorf("track %q: channel %d", t.Name, t.Channel)
 		}
+		if t.Program < 0 || t.Program > 128 {
+			return fmt.Errorf("track %q: program %d", t.Name, t.Program)
+		}
 		var tr track
 		tr.meta(0, 0x03, []byte(t.Name))
+		if t.Program > 0 {
+			tr.event(0, 0xc0|byte(t.Channel), byte(t.Program-1))
+		}
 		last := 0
 		for _, e := range events(t) {
 			if e.key < 0 || e.key > 127 {

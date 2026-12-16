@@ -207,7 +207,7 @@ swing 58 16
 
 ### `voice`
 
-`voice NAME WAVE adsr A D S R [lp FREQ] [q RESONANCE] [hp FREQ] [vol V] [pan P] [send S] [glide SECONDS] [vowel V] [fenv A D S R OCTAVES] [slope 12|24] [pw WIDTH] [pwm HZ DEPTH] [vibrato HZ CENTS [DELAY]]`:
+`voice NAME WAVE adsr A D S R [lp FREQ] [q RESONANCE] [hp FREQ] [vol V] [pan P] [send S] [glide SECONDS] [vowel V] [fenv A D S R OCTAVES] [slope 12|24] [pw WIDTH] [pwm HZ DEPTH] [vibrato HZ CENTS [DELAY]] [gm PROGRAM]`:
 defines a sound.
 
 - `WAVE`: `saw`, `sine`, `square`, `triangle`, or, for drums and noise,
@@ -296,11 +296,36 @@ defines a sound.
     tape wow.
   - Only for pitched waves (not `kick`, `snare`, `hihat`, `noise`); it
     adds to `glide` and to pitch bends.
+- `gm PROGRAM` (1 to 128) is the General MIDI instrument that plays the
+  voice outside musikant: the program change of its track in a MIDI file
+  (`-o song.mid`), and of its channel with `--midi-out`. It does not
+  change the sound musikant makes: 1 is the piano, 81 the square lead,
+  as numbered in the General MIDI list.
 - The options `lp`, `q`, `hp`, `vol`, `pan`, `send`, `glide`, `vowel`,
-  `fenv`, `slope`, `pw`, `pwm` and `vibrato` come in any order, each one
-  once.
+  `fenv`, `slope`, `pw`, `pwm`, `vibrato` and `gm` come in any order,
+  each one once.
 - Two voices with the same name are an error. So is an `instrument` with
   the name of a voice.
+
+**`voice NAME midi CHANNEL [gm PROGRAM]`** defines a MIDI voice: an
+instrument outside musikant plays it, a synth, a DAW or a keyboard with
+sounds of its own, listening on MIDI channel CHANNEL (1 to 16).
+
+```
+voice piano  midi 1 gm 1      # a General MIDI piano on channel 1
+voice drums  midi 10          # the drums of General MIDI: c2 is the kick (36)
+```
+
+- Its tracks are written as any other, with notes; `x` needs a
+  percussion waveform, so on channel 10 write the drums as notes.
+- musikant makes no sound for it: `play --midi-out DEVICE` sends its
+  notes to the instrument, as they would sound; in a MIDI file it keeps
+  its channel. In a WAV, or without `--midi-out`, it is silent, and
+  `play` says so.
+- Only `gm` applies: options of the sound (`adsr`, `lp`, `vol`…), `fx`,
+  `auto` and `lfo` on it are errors. `like` copies it, `set` changes its
+  `gm`.
+- Pitch bends play their first note.
 
 **`voice NAME like VOICE [option VALUE]...`** defines a voice by copying
 another one, already defined, and changing only the options written
@@ -844,7 +869,8 @@ kick.
 
 ```
 musikant [-I dir]... [-o song.wav|song.mid] song.mus
-musikant play [--watch] [--tui] [--keys VOICE[,VOICE...]|all] [--gate S] [--midi DEVICE] song.mus
+musikant play [--watch] [--tui] [--keys VOICE[,VOICE...]|all] [--gate S] [--midi DEVICE]
+              [--midi-out DEVICE [--midi-delay MS]] song.mus
 musikant voices song.mus
 musikant version
 musikant completion bash|zsh|fish|powershell
@@ -864,10 +890,12 @@ flags of a command. A song with a shebang line runs with the first form:
   - Format 1, 480 ticks per quarter. The first track has the `title` as
     its name, the `copyright`, the `tempo` and a 4/4 time signature.
   - Then a track for each voice that plays, named after it, in the
-    order of the names. Voices with a pitch take channels 1 to 9 and 11
-    to 16 in turn, and start again from 1 after the fifteenth; the
+    order of the names. A MIDI voice keeps its channel. The other voices
+    with a pitch take the channels left, from 1 to 16 without 10, in
+    turn, and start again when there are more voices than channels; the
     percussion voices (`kick`, `snare`, `hihat`, `noise`) all go on
     channel 10, the drums of General MIDI.
+  - A voice with `gm` starts its track with that program change.
   - An `x` becomes the General MIDI drum of its sound: bass drum (36),
     snare (38), closed hi-hat (42), hand clap (39) for `noise`. A
     percussion note written with a pitch keeps its number. Each voice
@@ -875,8 +903,8 @@ flags of a command. A song with a shebang line runs with the first form:
   - The notes are the ones that sound: sections, arrangement, repeats,
     transforms and swing as in the audio. The velocity `!N` becomes
     N/9 of 127.
-  - The sound is not in the file: no timbre (no program change: choose
-    the instruments in the program that opens it), filters, effects,
+  - The sound is not in the file: no timbre (without `gm`, choose the
+    instruments in the program that opens it), filters, effects,
     automations, pitch bends or glide. A note above g9, the highest of
     MIDI, is an error.
 - `play` plays the song on stdout, as without a command; its flags add
@@ -1052,13 +1080,42 @@ flags of a command. A song with a shebang line runs with the first form:
 
   - Windows and macOS have no such files yet: there `--midi` is not
     available.
+- `--midi-out DEVICE` sends the MIDI voices of the song (`voice NAME midi
+  CHANNEL`) to an instrument outside, with or without `--watch`:
+  - Each note leaves when its sound would be heard: musikant writes the
+    sound ahead of the player and keeps the notes waiting for their time.
+    It counts on the buffer of `aplay -B 50000` (50 ms). With another
+    player, or an instrument slow to answer, move them with
+    `--midi-delay MS`: later if they come before the sound, earlier
+    (negative) if after.
+  - At the start, and when the song is reloaded, every channel of a voice
+    with `gm` gets its program change.
+  - Jumps, pauses, mutes, a reload and the end of a round end the notes
+    sounding; at the end, and on Ctrl+C, every channel played gets All
+    Notes Off (controller 123).
+  - The keys (`--keys`, `--midi`) play a MIDI voice outside too: from
+    the MIDI keyboard with its velocity, from the computer keyboard for
+    `--gate` seconds. A take records them as the others.
+  - DEVICE is a raw MIDI device, as for `--midi`. To play into a synth,
+    a DAW or VMPK on Linux, join a VirMIDI port to it with `aconnect`:
+
+    ```
+    sudo modprobe snd-virmidi
+    fluidsynth -a pulseaudio -m alsa_seq /usr/share/soundfonts/default.sf2 &   # or LMMS, VMPK...
+    aconnect -l                       # find VirMIDI and the synth
+    aconnect 20:0 128:0               # VirMIDI 1-0 to the synth: the numbers it lists
+    musikant play --midi-out /dev/snd/midiC1D0 song.mus | aplay ... -B 50000
+    ```
+
+    A port joined both ways makes a loop: do not join the synth back to
+    the port of `--midi`.
 - `-I DIR` (`--include`) adds a directory where `use` looks for files,
   for every command. It can be repeated.
 - `musikant voices song.mus` lists the voices the song can play, its own
   and those of the files it uses, one per line, in alphabetical order:
-  the number of the program that chooses it with `--midi`, the waveform or the
-  number of partials (with `mono` for a voice with `glide`, and its
-  effects), whether a track plays it, the file and line where it is
+  the number of the program that chooses it with `--midi`, the waveform,
+  the number of partials or the MIDI channel (with `mono` for a voice
+  with `glide`, its `gm` and its effects), whether a track plays it, the file and line where it is
   defined, and the first sentence of its comment. The comment is the one
   at the end of the line, or else the comment lines just above it,
   without blank lines in between; lines starting with `---` are headings
@@ -1085,6 +1142,7 @@ musikant play --tui --keys lead song.mus | aplay -f S16_LE -r 44100 -c 2 -B 5000
 musikant play --keys lead --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 musikant play --keys bass,lead --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 musikant play --tui --midi /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+musikant play --watch --midi-out /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
 ```
 
 The player is an external program, so musikant works on any system:

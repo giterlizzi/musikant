@@ -46,7 +46,8 @@ On macOS and Windows, use `play` from SoX instead of `aplay`:
 - **Live coding.** `play --watch` reloads the song when a file changes and
   keeps playing the last good version if the new one has errors. `--keys`
   plays a voice from the computer keyboard, and `--midi` from a MIDI
-  keyboard (Linux), one voice per channel, chosen with program changes. `--tui` shows the song, the
+  keyboard (Linux), one voice per channel, chosen with program changes;
+  `--midi-out` plays the MIDI voices of the song on a synth or a DAW. `--tui` shows the song, the
   section and the step of every track, the level and the CPU load; from
   the keyboard you can jump between sections, loop one, slow down, pause,
   and mute or solo tracks.

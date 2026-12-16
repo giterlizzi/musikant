@@ -63,7 +63,8 @@ with `-o` and open it.
 
 With a name ending in `.mid`, `-o` writes a MIDI file instead: the notes
 of every voice, on a track each, to open in a sequencer, in MuseScore or
-in a DAW. The sound stays in musikant: there you choose new instruments.
+in a DAW. The sound stays in musikant: there you choose new instruments,
+or `gm 1` on a voice (`gm 81`…) gives its track a General MIDI one.
 
 ### Compose while listening
 
@@ -130,6 +131,26 @@ the phrase is written at the real tempo.
 
 `docs/FORMAT.md` explains how to join a virtual keyboard, such as VMPK, to
 a device.
+
+### Play an instrument outside
+
+A voice can be played by another instrument: a synth with sounds of its
+own, a DAW such as LMMS, FluidSynth. Write it with its MIDI channel, and
+`gm` for a General MIDI instrument:
+
+```
+voice piano  midi 1 gm 1
+```
+
+Its tracks are written as any other. `play --midi-out` with the device
+the instrument listens on sends it the notes as the song plays, in time
+with the sound of the other voices; the keys play it too:
+
+```
+musikant play --watch --midi-out /dev/snd/midiC1D0 song.mus | aplay -f S16_LE -r 44100 -c 2 -B 50000
+```
+
+In a WAV the voice is silent; in a MIDI file it keeps its channel.
 
 ### See what is playing
 

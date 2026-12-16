@@ -5,9 +5,11 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"slices"
+	"time"
 
 	"github.com/giterlizzi/musikant/internal/score"
 	"github.com/giterlizzi/musikant/internal/sink"
@@ -27,6 +29,10 @@ type liveOptions struct {
 	gate   float64
 	tui    bool
 	midi   string // the device of a MIDI keyboard; "" for none
+	loop   bool   // play in a loop, reloading: --watch, --tui or --keys
+
+	midiOut   string  // the device the MIDI voices play on; "" for none
+	midiDelay float64 // milliseconds the MIDI notes go later than the guess, or earlier
 }
 
 // run plays a song on stdout: once, or with live options in a loop,
@@ -38,14 +44,63 @@ func run(in string, libDirs []string, live *liveOptions) error {
 		return errors.New("stdout is a terminal: use -o song.wav or pipe into a player such as aplay")
 	}
 	pcm := sink.NewPCM(os.Stdout)
-	if live != nil {
+	if live != nil && live.loop {
 		return playLive(in, libDirs, pcm, *live)
 	}
-	s, err := stream(in, libDirs, 0)
+	song, err := load(in, libDirs)
 	if err != nil {
 		return err
 	}
-	return play(s, pcm)
+	s, err := newStream(song, 0)
+	if err != nil {
+		return err
+	}
+	if live == nil || live.midiOut == "" {
+		if msg := noMIDIOut(song); msg != "" {
+			fmt.Fprintf(os.Stderr, "musikant: %s\n", msg)
+		}
+		return play(s, pcm)
+	}
+	// Written as fast as the player takes it: the pipe and the player
+	// fill up at once, and what is written is heard from the start on.
+	out, f, err := openMIDIOut(live.midiOut, midiDelay(0, live.midiDelay))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	defer out.close()
+	return playMIDI(s, newMIDIVoices(song), out, pcm)
+}
+
+// playMIDI is play, with the MIDI voices sent to out as their sound is
+// heard; at the end it waits for the last of them.
+func playMIDI(s *synth.Stream, voices *midiVoices, out *midiSender, pcm sink.Sink) error {
+	out.begin()
+	out.send(voices.programs(0)...)
+	block := make([]int16, 2*synth.BlockFrames)
+	pos := 0
+	never := func(string) bool { return false }
+	for {
+		n := s.Next(block)
+		if n == 0 { // the notes that end with the song end here
+			out.send(voices.cut(pos)...)
+			time.Sleep(time.Until(out.due(pos)) + 10*time.Millisecond)
+			return nil
+		}
+		out.send(voices.play(pos, n, pos, never)...)
+		if err := pcm.Write(block[:2*n]); err != nil {
+			return err
+		}
+		pos += n
+	}
+}
+
+// midiDelay is how much later than it is written the sound is heard: the
+// buffer of the player, less what the writing is ahead of the clock
+// (lead frames), and the milliseconds of --midi-delay.
+func midiDelay(lead int, ms float64) time.Duration {
+	frames := max(0, playerFrames-lead)
+	return time.Duration(frames)*time.Second/sampleRate + time.Duration(ms*float64(time.Millisecond))
 }
 
 // playLive is watch, with the keyboard and the screen if asked. The
@@ -75,6 +130,15 @@ func playLive(in string, libDirs []string, out sink.Sink, live liveOptions) erro
 			return err
 		}
 		opts.midi = notes
+	}
+	if live.midiOut != "" {
+		out, f, err := openMIDIOut(live.midiOut, midiDelay(opts.lead, live.midiDelay))
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		defer out.close()
+		opts.midiSink = out
 	}
 	opts.pace = pacer(opts.lead)
 	if live.tui {
