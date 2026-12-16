@@ -59,7 +59,7 @@ func (l *loader) openMacro(file string, line int, text, prefix string) error {
 	if _, ok := l.macros[name]; ok {
 		return fmt.Errorf("macro %q already defined", name)
 	}
-	l.mac = &openMacro{name: name, file: file, line: line, macro: macro{params: params}}
+	l.mac = &openMacro{name: name, file: file, line: line, params: params}
 	return nil
 }
 

@@ -27,7 +27,7 @@ func (l *loader) parseCover(args []string) error {
 	}
 	text := strings.ReplaceAll(strings.ReplaceAll(string(data), "\r\n", "\n"), "\t", "    ")
 	var lines []string
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		lines = append(lines, strings.TrimRight(line, " "))
 	}
 	for len(lines) > 0 && lines[len(lines)-1] == "" {

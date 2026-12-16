@@ -153,7 +153,7 @@ func TestWatchLoop(t *testing.T) {
 func TestReloadRemembersTheError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "brano.mus")
 	w := &watcher{path: path, out: &script{t: t}, log: io.Discard, files: []string{path},
-		pressed: map[int]int{}, watchOptions: watchOptions{block: synth.BlockFrames}}
+		pressed: map[int]int{}, block: synth.BlockFrames}
 	for _, step := range []struct {
 		song, failed string
 	}{
@@ -181,7 +181,7 @@ func TestWatchSectionLoop(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 140}, keys: keys, press: map[int][]action{10: {{loop: true}}}}
+	out := &keyScript{t: t, path: path, stop: 140, keys: keys, press: map[int][]action{10: {{loop: true}}}}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{keys: keys})
 	if !strings.Contains(log.String(), `musikant: section "a" in a loop`) {
@@ -223,7 +223,7 @@ func TestWatchJump(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 60}, keys: keys,
+	out := &keyScript{t: t, path: path, stop: 60, keys: keys,
 		press: map[int][]action{10: {{section: 1}}, 30: {{section: -1}}}}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{keys: keys})
@@ -260,7 +260,7 @@ func TestWatchSpeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 100}, keys: keys,
+	out := &keyScript{t: t, path: path, stop: 100, keys: keys,
 		press: map[int][]action{50: {{speed: -1}}, 70: {{speed: 1}}, 90: {{speed: 1}}}}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{keys: keys})
@@ -297,7 +297,7 @@ func TestWatchRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 60}, keys: keys, press: map[int][]action{50: {{restart: true}}}}
+	out := &keyScript{t: t, path: path, stop: 60, keys: keys, press: map[int][]action{50: {{restart: true}}}}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{keys: keys})
 	if !strings.Contains(log.String(), `musikant: section "b" from its start`) {
@@ -325,7 +325,7 @@ func TestWatchPause(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 30}, keys: keys,
+	out := &keyScript{t: t, path: path, stop: 30, keys: keys,
 		press: map[int][]action{10: {{pause: true}}, 12: {{note: 0, play: true}}, 20: {{pause: true}}}}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{keys: keys, voices: []string{"v"}, gate: 0.05})
@@ -389,7 +389,7 @@ func TestWatchMIDI(t *testing.T) {
 		t.Fatal(err)
 	}
 	notes := make(chan midiNote, 16)
-	out := &midiScript{script: script{t: t, path: path, stop: 20}, notes: notes,
+	out := &midiScript{t: t, path: path, stop: 20, notes: notes,
 		press: map[int][]midiNote{2: {{note: 60, velocity: 127, down: true}}, 12: {{note: 60}}}}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{midi: notes, voices: []string{"v"}, gate: 0.05})
@@ -412,7 +412,7 @@ func TestWatchMIDIChannels(t *testing.T) {
 		t.Fatal(err)
 	}
 	notes := make(chan midiNote, 16)
-	out := &midiScript{script: script{t: t, path: path, stop: 20}, notes: notes, press: map[int][]midiNote{
+	out := &midiScript{t: t, path: path, stop: 20, notes: notes, press: map[int][]midiNote{
 		2:  {{channel: 0, note: 60, velocity: 100, down: true}, {channel: 1, note: 64, velocity: 100, down: true}},
 		6:  {{channel: 2, note: 67, velocity: 100, down: true}, {channel: 0, program: 2}, {channel: 0, program: 3}},
 		8:  {{channel: 0, note: 60}},
@@ -446,7 +446,7 @@ func TestWatchAllVoices(t *testing.T) {
 	if err := os.WriteFile(path, []byte(song), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out := &midiScript{script: script{t: t, path: path, stop: 20},
+	out := &midiScript{t: t, path: path, stop: 20,
 		notes: make(chan midiNote, 16), keys: make(chan action, 16),
 		press: map[int][]midiNote{
 			2: {{channel: 0, note: 60, velocity: 100, down: true}, {channel: 1, note: 64, velocity: 100, down: true}},
@@ -488,7 +488,7 @@ func TestWatchRecord(t *testing.T) {
 	if err := os.WriteFile(path, []byte("tempo 120\nvoice v saw adsr 0 0 1 0.05\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out := &midiScript{script: script{t: t, path: path, stop: 10},
+	out := &midiScript{t: t, path: path, stop: 10,
 		notes: make(chan midiNote, 16), keys: make(chan action, 16),
 		press:   map[int][]midiNote{2: {{note: 60, velocity: 100, down: true}}, 4: {{note: 60}}},
 		actions: map[int][]action{1: {{record: true}}, 6: {{record: true}}},
@@ -517,7 +517,7 @@ func TestWatchMetronome(t *testing.T) {
 	}
 	run := func(press map[int][]action) []int16 {
 		keys := make(chan action, 16)
-		out := &keyScript{script: script{t: t, path: path, stop: 60}, keys: keys, press: press}
+		out := &keyScript{t: t, path: path, stop: 60, keys: keys, press: press}
 		watch(path, nil, out, io.Discard, watchOptions{keys: keys})
 		return slices.Concat(out.writes...)
 	}
@@ -571,7 +571,7 @@ func TestWatchControlsWithoutSections(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 20}, keys: keys,
+	out := &keyScript{t: t, path: path, stop: 20, keys: keys,
 		press: map[int][]action{5: {{section: 1}, {loop: true}}}}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{keys: keys})
@@ -608,7 +608,7 @@ func TestWatchMixer(t *testing.T) {
 		{"solo b", []action{{track: -1}, {solo: true}}, "musikant: b alone\n"},
 	} {
 		keys := make(chan action, 16)
-		out := &keyScript{script: script{t: t, path: path, stop: blocks}, keys: keys, press: map[int][]action{10: tt.press}}
+		out := &keyScript{t: t, path: path, stop: blocks, keys: keys, press: map[int][]action{10: tt.press}}
 		var log strings.Builder
 		watch(path, nil, out, &log, watchOptions{keys: keys})
 		if !strings.Contains(log.String(), tt.log) {
@@ -632,7 +632,7 @@ func TestWatchMixerNeedsATrack(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 20}, keys: keys, press: map[int][]action{5: {{mute: true}}}}
+	out := &keyScript{t: t, path: path, stop: 20, keys: keys, press: map[int][]action{5: {{mute: true}}}}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{keys: keys})
 	if !strings.Contains(log.String(), "musikant: Tab chooses a track first") {

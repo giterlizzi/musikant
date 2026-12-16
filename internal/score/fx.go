@@ -102,7 +102,7 @@ func (l *loader) parseVocoder(args []string) error {
 	if !strings.EqualFold(filepath.Ext(file), ".wav") {
 		return fmt.Errorf("vocoder needs a .wav file, got %q", file)
 	}
-	e := Effect{Effect: synth.Effect{Kind: "vocoder", Bands: 16}}
+	e := Effect{Kind: "vocoder", Bands: 16}
 	if len(args) == 5 {
 		n, err := strconv.Atoi(args[4])
 		switch {

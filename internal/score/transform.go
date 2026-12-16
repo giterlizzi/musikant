@@ -34,7 +34,7 @@ func (s *Score) pattern(ref string) (Pattern, error) {
 	if !ok {
 		return nil, fmt.Errorf("no pattern or phrase named %q", name)
 	}
-	for _, t := range strings.Split(strings.TrimSuffix(list, ")"), ",") {
+	for t := range strings.SplitSeq(strings.TrimSuffix(list, ")"), ",") {
 		var err error
 		if p, err = transform(p, t); err != nil {
 			return nil, fmt.Errorf("%q: %w", ref, err)

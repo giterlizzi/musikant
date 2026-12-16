@@ -569,8 +569,8 @@ func playedLine(notes []int, width int) string {
 		return dim + label + "the notes you play, to copy into the song" + plain
 	}
 	line := ""
-	for i := len(notes) - 1; i >= 0; i-- {
-		next := noteName(notes[i]) + " " + line
+	for _, note := range slices.Backward(notes) {
+		next := noteName(note) + " " + line
 		if len(label)+len(next) > width {
 			break
 		}

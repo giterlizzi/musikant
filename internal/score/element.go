@@ -51,7 +51,7 @@ type element struct {
 // durations, no ties and no bends, and the rest is "-"; in a phrase the
 // rest is "r", and a bend "c4>e4" takes the place of the notes.
 func parseElement(w string, phrase bool) (element, error) {
-	e := element{Step: Step{Ticks: ticksPerStep, Velocity: 1}}
+	e := element{Ticks: ticksPerStep, Velocity: 1}
 	if phrase {
 		e.Ticks = ticksPerBeat
 	}
@@ -107,7 +107,7 @@ func parseElement(w string, phrase bool) (element, error) {
 		}
 		return parseBend(e, from, to, w)
 	}
-	for _, n := range strings.Split(body, "+") {
+	for n := range strings.SplitSeq(body, "+") {
 		if n == "x" || strings.HasPrefix(n, "x'") {
 			return e, fmt.Errorf("x cannot be part of a chord: %q", w)
 		}

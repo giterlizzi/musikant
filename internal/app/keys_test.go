@@ -70,7 +70,7 @@ func TestKeysWithoutASong(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 60}, keys: keys,
+	out := &keyScript{t: t, path: path, stop: 60, keys: keys,
 		press: map[int][]action{10: {{note: 9, play: true}}, 30: {{octave: 1}, {quit: true}}}}
 	var log strings.Builder
 	err := watch(path, nil, out, &log, watchOptions{keys: keys, voices: []string{"lead"}, gate: 0.05})
@@ -109,7 +109,7 @@ func TestKeysOverASong(t *testing.T) {
 	}
 	keys := make(chan action, 16)
 	run := func(press map[int][]action) [][]int16 {
-		out := &keyScript{script: script{t: t, path: path, stop: 40}, keys: keys, press: press}
+		out := &keyScript{t: t, path: path, stop: 40, keys: keys, press: press}
 		watch(path, nil, out, &strings.Builder{}, watchOptions{keys: keys, voices: []string{"v"}, gate: 0.2})
 		return out.writes
 	}
@@ -130,7 +130,7 @@ func TestKeysVoiceFollowsTheSong(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := make(chan action, 16)
-	out := &keyScript{script: script{t: t, path: path, stop: 40, edits: map[int]string{1: strings.ReplaceAll(songV1, " v ", " w ") + "\n"}}, keys: keys}
+	out := &keyScript{t: t, path: path, stop: 40, edits: map[int]string{1: strings.ReplaceAll(songV1, " v ", " w ") + "\n"}, keys: keys}
 	var log strings.Builder
 	watch(path, nil, out, &log, watchOptions{keys: keys, voices: []string{"v"}, gate: 0.2})
 	if !strings.Contains(log.String(), `musikant: voice "v" not defined: the keys are silent`) {

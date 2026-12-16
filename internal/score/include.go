@@ -137,8 +137,7 @@ func (l *loader) line(file string, line int, text, prefix string, library bool) 
 		}
 	}
 
-	var inc *includedError
-	if errors.As(err, &inc) {
+	if inc, ok := errors.AsType[*includedError](err); ok {
 		return fmt.Errorf("%w (included from %s:%d)", inc.err, file, line)
 	}
 	if err != nil {

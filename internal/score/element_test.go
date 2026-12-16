@@ -15,26 +15,26 @@ func TestParseElement(t *testing.T) {
 		want   element
 	}{
 		// patterns: an eighth note, no durations
-		{"c4", false, element{Step: Step{Notes: n(60), Ticks: 24, Velocity: 1}}},
-		{"-", false, element{Step: Step{Ticks: 24, Velocity: 1}}},
-		{"x!6", false, element{Step: Step{Notes: n(synth.Hit), Ticks: 24, Velocity: 6.0 / 9}, hasVel: true}},
-		{"a3+c4!9", false, element{Step: Step{Notes: n(57, 60), Ticks: 24, Velocity: 1}, hasVel: true}},
+		{"c4", false, element{Notes: n(60), Ticks: 24, Velocity: 1}},
+		{"-", false, element{Ticks: 24, Velocity: 1}},
+		{"x!6", false, element{Notes: n(synth.Hit), Ticks: 24, Velocity: 6.0 / 9, hasVel: true}},
+		{"a3+c4!9", false, element{Notes: n(57, 60), Ticks: 24, Velocity: 1, hasVel: true}},
 
 		// phrases: a quarter note unless written
-		{"c4", true, element{Step: Step{Notes: n(60), Ticks: 48, Velocity: 1}}},
-		{"r", true, element{Step: Step{Ticks: 48, Velocity: 1}}},
-		{"r:2", true, element{Step: Step{Ticks: 96, Velocity: 1}}},
-		{"e4:1", true, element{Step: Step{Notes: n(64), Ticks: 192, Velocity: 1}}},
-		{"e4:2.", true, element{Step: Step{Notes: n(64), Ticks: 144, Velocity: 1}}},
-		{"e4:8", true, element{Step: Step{Notes: n(64), Ticks: 24, Velocity: 1}}},
-		{"e4:16", true, element{Step: Step{Notes: n(64), Ticks: 12, Velocity: 1}}},
-		{"e4:32.", true, element{Step: Step{Notes: n(64), Ticks: 9, Velocity: 1}}},
-		{"c#5!1", true, element{Step: Step{Notes: n(73), Ticks: 48, Velocity: 1.0 / 9}, hasVel: true}},
-		{"a3+c4+e4:4.!5~", true, element{Step: Step{Notes: n(57, 60, 64), Ticks: 72, Velocity: 5.0 / 9}, tie: true, hasVel: true}},
-		{"e4:8t", true, element{Step: Step{Notes: n(64), Ticks: 16, Velocity: 1}}},
-		{"e4:4t~", true, element{Step: Step{Notes: n(64), Ticks: 32, Velocity: 1}, tie: true}},
-		{"r:32t", true, element{Step: Step{Ticks: 4, Velocity: 1}}},
-		{"x:8!3", true, element{Step: Step{Notes: n(synth.Hit), Ticks: 24, Velocity: 3.0 / 9}, hasVel: true}},
+		{"c4", true, element{Notes: n(60), Ticks: 48, Velocity: 1}},
+		{"r", true, element{Ticks: 48, Velocity: 1}},
+		{"r:2", true, element{Ticks: 96, Velocity: 1}},
+		{"e4:1", true, element{Notes: n(64), Ticks: 192, Velocity: 1}},
+		{"e4:2.", true, element{Notes: n(64), Ticks: 144, Velocity: 1}},
+		{"e4:8", true, element{Notes: n(64), Ticks: 24, Velocity: 1}},
+		{"e4:16", true, element{Notes: n(64), Ticks: 12, Velocity: 1}},
+		{"e4:32.", true, element{Notes: n(64), Ticks: 9, Velocity: 1}},
+		{"c#5!1", true, element{Notes: n(73), Ticks: 48, Velocity: 1.0 / 9, hasVel: true}},
+		{"a3+c4+e4:4.!5~", true, element{Notes: n(57, 60, 64), Ticks: 72, Velocity: 5.0 / 9, tie: true, hasVel: true}},
+		{"e4:8t", true, element{Notes: n(64), Ticks: 16, Velocity: 1}},
+		{"e4:4t~", true, element{Notes: n(64), Ticks: 32, Velocity: 1, tie: true}},
+		{"r:32t", true, element{Ticks: 4, Velocity: 1}},
+		{"x:8!3", true, element{Notes: n(synth.Hit), Ticks: 24, Velocity: 3.0 / 9, hasVel: true}},
 	}
 	for _, tt := range tests {
 		got, err := parseElement(tt.word, tt.phrase)
