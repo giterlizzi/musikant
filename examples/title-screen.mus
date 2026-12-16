@@ -1,0 +1,55 @@
+#!/usr/bin/env musikant
+# Title Screen: original music in the manner of the slower Commodore 64
+# tunes, the ones that played while the game waited for a key. D minor,
+# and never more than three voices at once, as on the chip: a bass, the
+# chords as arpeggios, a lead. The theme plays on the triangle, then on
+# the pulse.
+#
+#   musikant play --tui examples/title-screen.mus | aplay -f S16_LE -r 44100 -c 2
+
+title        Title Screen
+year         2026
+genre        Chiptune
+description  Original music in three voices for the SID voices of musikant.
+tempo   100
+
+use vintage/sid  as sid
+
+# Bass in eighths, in C: root, octave and fifth. Transposed for every
+# chord: Dm (+2), Bb (-2), F (+5), C (0), Gm (+7), A (+9).
+pattern walk  c2 c2 c3 c2  g2 c2 c3 g1
+
+# The theme, eight bars in four phrases: Dm Bb F C, Gm Dm A A.
+phrase theme1  a4:4 d5 f5:4. e5:8 | d5:2 bb4:4 c5 |
+phrase theme2  a4:4. c5:8 f5:4 a5 | g5:2 e5 |
+phrase theme3  bb5:4. a5:8 g5:4 d5 | f5:4 e5:8 d5 a4:2 |
+phrase theme4  c#5:4. d5:8 e5:4 g5 | e5>a5:4~ a5:2. |
+
+phrase final  d5:1 |
+phrase endbass  d2:1 |
+
+section intro
+  track sid.pulsebass  walk(+2) walk(-2) walk(+5) walk
+  track sid.chiparp    sid.arp-min(+2)*4 sid.arp-maj(-2)*4 sid.arp-maj(+5)*4 sid.arp-maj*4
+end
+
+section triangle
+  track sid.pulsebass  walk(+2) walk(-2) walk(+5) walk walk(+7) walk(+2) walk(+9)*2
+  track sid.chiparp    sid.arp-min(+2)*4 sid.arp-maj(-2)*4 sid.arp-maj(+5)*4 sid.arp-maj*4 sid.arp-min(-5)*4 sid.arp-min(+2)*4 sid.arp-maj(-3)*4 sid.arp-7(-3)*4
+  track sid.trilead    theme1 theme2 theme3 theme4
+end
+
+section pulse
+  track sid.pulsebass  walk(+2) walk(-2) walk(+5) walk walk(+7) walk(+2) walk(+9)*2
+  track sid.chiparp    sid.arp-min(+2)*4 sid.arp-maj(-2)*4 sid.arp-maj(+5)*4 sid.arp-maj*4 sid.arp-min(-5)*4 sid.arp-min(+2)*4 sid.arp-maj(-3)*4 sid.arp-7(-3)*4
+  track sid.slidelead  theme1 theme2 theme3 theme4
+end
+
+section ending
+  track sid.pulsebass  endbass
+  track sid.chiparp    sid.arp-min(+2)*4
+  track sid.slidelead  final
+  auto  master.vol  1 -> 0 over 8
+end
+
+arrangement intro triangle pulse ending

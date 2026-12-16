@@ -682,6 +682,7 @@ directories. A file with the same name next to the song wins.
 | `vintage/organs` | `jazz`, `fullorgan`, `mellow` (Hammond drawbars), `combo` (Farfisa, Vox) |
 | `vintage/tape` | `tapeflute`, `tapestrings`, `tapechoir` (Mellotron) |
 | `vintage/sampler80s` | `orchhit`, `choiraah`, `choirooh`, `breathflute`, `breath` (Fairlight, Emulator) |
+| `vintage/sid` | `pulselead`, `slidelead`, `trilead`, `pulsebass`, `sawbass`, `chiparp`, `pwmpad`, `ringbell`, `chipkick`, `chipsnare`, `chiphat`, `droptom`, and the fast arpeggios of one beat `arp-maj`, `arp-min`, `arp-sus4`, `arp-dim`, `arp-7`, `arp-maj7`, `arp-m7`, `arp-oct` (Commodore 64 SID) |
 
 - **Names.** In English or in electronic-music jargon. The voices in
   `vintage/` imitate well-known instruments: brand names stay in the

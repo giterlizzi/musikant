@@ -73,7 +73,8 @@ make install                  # into ~/.local/bin
 
 - [Tutorial](docs/TUTORIAL.md): a song built step by step.
 - [musikscript reference](docs/FORMAT.md): every keyword.
-- [Examples](examples/): an original song, to listen to and read.
+- [Examples](examples/): original songs, to listen to and read; two of
+  them play the Commodore 64 voices of `vintage/sid`.
 
 ## License
 

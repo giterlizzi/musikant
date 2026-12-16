@@ -515,6 +515,7 @@ The libraries in `stdlib/`:
 | `vintage/organs` | `jazz`, `fullorgan`, `mellow` (Hammond drawbars), `combo` (Farfisa, Vox) |
 | `vintage/tape` | `tapeflute`, `tapestrings`, `tapechoir` (Mellotron) |
 | `vintage/sampler80s` | `orchhit`, `choiraah`, `choirooh`, `breathflute`, `breath` (Fairlight, Emulator) |
+| `vintage/sid` | `pulselead`, `slidelead`, `trilead`, `pulsebass`, `sawbass`, `chiparp`, `pwmpad`, `ringbell`, `chipkick`, `chipsnare`, `chiphat`, `droptom`, and the fast arpeggios of one beat `arp-maj`, `arp-min`, `arp-sus4`, `arp-dim`, `arp-7`, `arp-maj7`, `arp-m7`, `arp-oct` (Commodore 64 SID) |
 
 You can try any sound from the keyboard before you use it, without
 writing anything:

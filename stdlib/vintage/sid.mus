@@ -1,0 +1,66 @@
+# Sound chip of the Commodore 64, modelled on the MOS 6581 SID (1982):
+# three oscillators (triangle, saw, pulse with a variable width, noise),
+# an ADSR each, one resonant multimode filter. Rebuilt from oscillators.
+#
+#   use vintage/sid  as sid     # sid.pulselead, sid.chiparp, sid.arp-min, ...
+#
+# The chip has three voices: the bass, the arpeggio and the lead of a
+# game tune; the drums borrow one of them for a beat. Here they can all
+# play together, as if there were more chips.
+#
+# Leads between c4 and c6, basses between c1 and c3.
+
+# Pulselead: a pulse whose width breathes, with a vibrato that starts
+# after the attack. The lead of the game tunes.
+voice pulselead  square  adsr 0.005 0.25 0.7 0.15  pw 0.4  pwm 0.6 0.2  vibrato 6 25 0.25  vol 0.35
+
+# Slidelead: the same pulse, monophonic, sliding from note to note.
+voice slidelead  square  adsr 0.005 0.25 0.7 0.15  pw 0.3  pwm 0.4 0.15  vibrato 6 25 0.25  glide 0.05  vol 0.35
+
+# Trilead: the triangle, soft and flute-like, for slow melodies.
+voice trilead  triangle  adsr 0.01 0.3 0.7 0.2  vibrato 5 20 0.3  vol 0.55
+
+# Pulsebass: a narrow pulse through the low-pass, a short pluck on every
+# note. Good for octave-jumping bass lines in sixteenths.
+voice pulsebass  square  adsr 0.001 0.15 0.5 0.03  pw 0.3  lp 900 q 2  fenv 0.001 0.12 0 0.05 1.5  vol 0.6
+
+# Sawbass: a saw through the resonant filter, the sound of a filter
+# sweep; move it with auto sawbass.lp.
+voice sawbass  saw  adsr 0.001 0.2 0.6 0.05  lp 500 q 5  fenv 0.001 0.15 0 0.05 2  vol 0.6
+
+# Chiparp: a short pulse for the fast arpeggios that make a chord out of
+# one voice. Play it with the arp- patterns below.
+voice chiparp  square  adsr 0.001 0.04 0.7 0.01  pw 0.25  vol 0.4
+
+# Pwmpad: a wide pulse whose width sweeps slowly, a chord held by one
+# voice in the slower tunes.
+voice pwmpad  square  adsr 0.08 0.5 0.7 0.4  pwm 0.25 0.35  lp 2500  vol 0.35
+
+# Ringbell: the metallic tone of ring modulation, made with FM between
+# frequencies that are not in tune with each other.
+instrument ringbell
+  partial triangle  fm 3  fmratio 2.71  fmdecay 0.4
+  adsr 0 0.6 0 0.5
+  vol 0.7
+end
+
+# Drums made of noise and of a falling tone.
+voice chipkick   kick   adsr 0 0.1 0 0.06                       vol 0.9
+voice chipsnare  noise  adsr 0 0.12 0 0.08  hp 600 lp 6000       vol 1.1
+voice chiphat    noise  adsr 0 0.025 0 0.015  hp 7000            vol 0.6
+
+# Droptom: a triangle for toms that fall, written as pitch bends in a
+# phrase: c4>c2:16.
+voice droptom  triangle  adsr 0 0.15 0 0.05  vol 0.8
+
+# Arpeggios of one beat in thirty-second triplets, in C: four turns of
+# the chord in a quarter note. Transpose them with +N and repeat them
+# with *N: sid.arp-min(-3)*4 is a bar of A minor.
+pattern arp-maj:32t   c4 e4 g4  c4 e4 g4  c4 e4 g4  c4 e4 g4
+pattern arp-min:32t   c4 eb4 g4  c4 eb4 g4  c4 eb4 g4  c4 eb4 g4
+pattern arp-sus4:32t  c4 f4 g4  c4 f4 g4  c4 f4 g4  c4 f4 g4
+pattern arp-dim:32t   c4 eb4 gb4  c4 eb4 gb4  c4 eb4 gb4  c4 eb4 gb4
+pattern arp-7:32t     c4 e4 g4 bb4  c4 e4 g4 bb4  c4 e4 g4 bb4
+pattern arp-maj7:32t  c4 e4 g4 b4  c4 e4 g4 b4  c4 e4 g4 b4
+pattern arp-m7:32t    c4 eb4 g4 bb4  c4 eb4 g4 bb4  c4 eb4 g4 bb4
+pattern arp-oct:32t   c4 c5  c4 c5  c4 c5  c4 c5  c4 c5  c4 c5
