@@ -513,7 +513,7 @@ The libraries in `stdlib/`:
 | `vintage/polysynths` | `poly5brass` (Prophet-5), `junopad` (Juno-60), `jupiterstrings` (Jupiter-8), `obbrass` (Oberheim OB-Xa), `cs80` (Yamaha CS-80), `fmpiano`, `fmbell`, `fmbass` (Yamaha DX7) |
 | `vintage/la` | `lapad`, `labells`, `lapluck`, `lavoice`, `labass`: the "LA" synthesis of the Roland D-50 |
 | `vintage/organs` | `jazz`, `fullorgan`, `mellow` (Hammond drawbars), `combo` (Farfisa, Vox) |
-| `vintage/tape` | `tapeflute`, `tapestrings`, `tapechoir` (Mellotron) |
+| `vintage/tape` | `tapeflute`, `tapestrings`, `tapecello`, `tapebrass`, `tapevibes`, `tapechoir`, `tapemalechoir` (Mellotron, with the wow and flutter of the tape) |
 | `vintage/sampler80s` | `orchhit`, `choiraah`, `choirooh`, `breathflute`, `breath` (Fairlight, Emulator) |
 | `vintage/sid` | `pulselead`, `slidelead`, `trilead`, `pulsebass`, `sawbass`, `chiparp`, `pwmpad`, `ringbell`, `chipkick`, `chipsnare`, `chiphat`, `droptom`, and the fast arpeggios of one beat `arp-maj`, `arp-min`, `arp-sus4`, `arp-dim`, `arp-7`, `arp-maj7`, `arp-m7`, `arp-oct` (Commodore 64 SID) |
 
