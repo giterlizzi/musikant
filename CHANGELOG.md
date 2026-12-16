@@ -26,6 +26,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `*`, with `--keys` or `--midi`, records what you play and writes it as
   phrases in `song.takes.mus`: sixteenths, rests, ties and bar lines, at
   the tempo of the song even when played slower.
+- `-o song.mid` writes the notes of the song as a Standard MIDI File: a
+  track per voice, the drums on channel 10 as General MIDI drums.
+- `vintage/sid`, voices modelled on the sound chip of the Commodore 64:
+  pulse leads with a moving width, triangle, filtered basses, noise drums,
+  falling toms, and one-beat arpeggio patterns that play a chord with one
+  voice. Two original examples use them, `raster-time` and `title-screen`.
+- `voice NAME midi CHANNEL [gm PROGRAM]` is a voice played by an
+  instrument outside. `play --midi-out DEVICE` sends it the notes in time
+  with the sound (`--midi-delay` moves them), with the keys that play it,
+  and silences the channels on jumps, pauses and at the end.
+- `vintage/tape` has a cello, brass, vibes and a male choir, and every
+  tape voice wavers with flutter as well as wow.
+- A take of a percussion voice is written with `x`, whatever key played
+  it: a rhythm tapped on the keys becomes a drum pattern.
+- `gm PROGRAM` on any voice: the General MIDI program of its track in a
+  MIDI file, and of its channel with `--midi-out`.
+- `play --once` plays the song once with `--tui`, `--keys` or `--watch`,
+  then quits after the tails: for a video of the screen.
+
+### Fixed
+
+- `--tui` showed the end of the song for a moment at the start, before
+  the first sound was heard.
 
 ## [0.2.1] - 2026-12-12
 
