@@ -374,7 +374,10 @@ func (w *watcher) toggleRecord() {
 	if w.song == nil {
 		return
 	}
-	w.take = &take{written: w.written, from: w.pos, tempo: w.song.Tempo}
+	w.take = &take{written: w.written, from: w.pos, tempo: w.song.Tempo, drums: map[string]bool{}}
+	for name, v := range w.playable {
+		w.take.drums[name] = len(v.Partials) == 0 && synth.IsDrum(v.Wave)
+	}
 	fmt.Fprintf(w.log, "musikant: recording; * again ends the take and writes it in %s\n", takesFile(w.path))
 }
 

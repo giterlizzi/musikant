@@ -1030,7 +1030,10 @@ flags of a command. A song with a shebang line runs with the first form:
     bar with a note and ends at the end of the last one; a note across a
     bar line is tied, rests fill up to the beat, and a duration is
     written only when it changes. Notes that start together are a
-    chord; a note ends where the next one of its voice starts. Played
+    chord; a note ends where the next one of its voice starts. A
+    percussion voice (`kick`, `snare`, `hihat`, `noise`) is written with
+    `x`, whatever key played it, as on a drum machine: tap a rhythm on
+    any key. Played
     slower (`-`), the take is written at the tempo of the song. With
     more voices there is a phrase for each (`take2-bass`, `take2-lead`),
     all over the same bars. The keys of the PC give notes of `--gate`

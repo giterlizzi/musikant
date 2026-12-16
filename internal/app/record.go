@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/giterlizzi/musikant/internal/synth"
 )
 
 // A take is what the keys play while recording, written down as phrases
@@ -27,9 +29,10 @@ type takeNote struct {
 
 // take is a recording going on.
 type take struct {
-	written int     // the frames written when it began
-	from    int     // the frame of the song where it began
-	tempo   float64 // of the song as it plays: at a lower speed, lower
+	written int             // the frames written when it began
+	from    int             // the frame of the song where it began
+	tempo   float64         // of the song as it plays: at a lower speed, lower
+	drums   map[string]bool // the percussion voices: their notes are written x
 	notes   []takeNote
 }
 
@@ -78,7 +81,11 @@ func (t *take) phrases(end int) (bar int, voices []string, phrases []string) {
 		if n.held {
 			n.off = end - t.written
 		}
-		if n.note < 12 || n.note > 131 { // c0 to b9
+		note := n.note
+		switch {
+		case t.drums[n.voice]: // a hit, whatever key played it: x, as a drum machine writes it
+			note = synth.Hit
+		case note < 12 || note > 131: // c0 to b9
 			continue
 		}
 		start := int(math.Round(t.tick(n.on)/takeGrid)) * takeGrid
@@ -94,8 +101,8 @@ func (t *take) phrases(end int) (bar int, voices []string, phrases []string) {
 			i = len(spans) - 1
 		}
 		spans[i].end = max(spans[i].end, stop)
-		if !slices.Contains(spans[i].notes, n.note) {
-			spans[i].notes = append(spans[i].notes, n.note)
+		if !slices.Contains(spans[i].notes, note) {
+			spans[i].notes = append(spans[i].notes, note)
 		}
 		byVoice[n.voice] = spans
 		first, last = min(first, start), max(last, stop)

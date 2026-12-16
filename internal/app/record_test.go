@@ -42,9 +42,11 @@ func TestTakePhrases(t *testing.T) {
 			1, []string{"v"}, []string{"c4:16 r r:8 r:4 r:2 |"}},
 		{"two voices, the same bars", []n{{"b", 48, 192, 384}, {"a", 72, 400, 410}},
 			2, []string{"b", "a"}, []string{"c3:1 | r |", "r:1 | r:16 c5 r:8 r:4 r:2 |"}},
+		{"a percussion voice: x, whatever the keys", []n{{"k", 36, 0, 12}, {"k", 38, 1, 10}, {"k", 40, 48, 60}},
+			1, []string{"k"}, []string{"x:16 r r:8 x:16 r r:8 r:2 |"}},
 	}
 	for _, tt := range tests {
-		tk := &take{tempo: 120}
+		tk := &take{tempo: 120, drums: map[string]bool{"k": true}}
 		for _, note := range tt.notes {
 			tk.notes = append(tk.notes, takeNote{voice: note.voice, note: note.note, on: at(note.on), off: at(note.off)})
 		}
