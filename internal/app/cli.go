@@ -36,7 +36,7 @@ func newCommand(stdout, stderr io.Writer) *cobra.Command {
 			"  musikant play --tui --keys lead song.mus | " + player + " -B 50000",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: songFiles,
-		Version:           programVersion(),
+		Version:           version(),
 		SilenceUsage:      true, // an error in the song is not an error in the command line
 		SilenceErrors:     true, // main prints it, as "musikant: ..."
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -63,7 +63,7 @@ func newCommand(stdout, stderr io.Writer) *cobra.Command {
 		Short: "print the version",
 		Args:  cobra.NoArgs,
 		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Fprintln(cmd.OutOrStdout(), "musikant", programVersion())
+			fmt.Fprintln(cmd.OutOrStdout(), "musikant", version())
 		},
 	})
 	return root

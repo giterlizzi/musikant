@@ -57,7 +57,12 @@ On macOS and Windows, use `play` from SoX instead of `aplay`:
 
 ## Install
 
-Requires Go 1.27 or later.
+Download the archive for your system from the
+[releases page](https://github.com/giterlizzi/musikant/releases), unpack
+it and put `musikant` (`musikant.exe` on Windows) somewhere in your
+`PATH`. The binaries need nothing else.
+
+With Go 1.27 or later:
 
 ```
 go install github.com/giterlizzi/musikant@latest   # into $GOPATH/bin

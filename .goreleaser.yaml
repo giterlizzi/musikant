@@ -1,0 +1,41 @@
+version: 2
+
+project_name: musikant
+
+builds:
+  - id: musikant
+    main: .
+    binary: musikant
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    ldflags:
+      - -s -w
+      - -X github.com/giterlizzi/musikant/internal/app.releaseVersion={{ .Tag }}
+
+archives:
+  - name_template: "musikant-{{ .Os }}-{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+      - CHANGELOG.md
+
+checksum:
+  name_template: "checksums.txt"
+
+# The release notes are the section of CHANGELOG.md for the tag
+# (see .github/workflows/release.yml), not the list of commits.
+changelog:
+  disable: true

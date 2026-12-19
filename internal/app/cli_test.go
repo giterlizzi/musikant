@@ -20,7 +20,7 @@ func execute(t *testing.T, args ...string) (string, error) {
 func TestCommandLineVersion(t *testing.T) {
 	for _, args := range [][]string{{"version"}, {"--version"}} {
 		out, err := execute(t, args...)
-		if err != nil || out != "musikant "+programVersion()+"\n" {
+		if err != nil || out != "musikant "+version()+"\n" {
 			t.Errorf("%v: %q, %v", args, out, err)
 		}
 	}

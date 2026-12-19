@@ -8,7 +8,7 @@ EXAMPLES    := $(wildcard examples/*.mus)
 export CGO_ENABLED
 
 .PHONY: all build install test vet fmt fmt-check check examples
-.PHONY: install-govulncheck govulncheck clean help
+.PHONY: install-govulncheck govulncheck install-goreleaser goreleaser-snapshot clean help
 
 all: check build ## Check the code, then build the binary
 
@@ -47,8 +47,14 @@ install-govulncheck: ## Install govulncheck if not already installed
 govulncheck: install-govulncheck ## Scan dependencies for known vulnerabilities
 	govulncheck ./...
 
-clean: ## Remove build artifacts (bin/ and build/)
-	rm -rf $(BIN_DIR) $(BUILD_DIR)
+install-goreleaser: ## Install goreleaser if not already installed
+	command -v goreleaser > /dev/null || go install github.com/goreleaser/goreleaser/v2@latest
+
+goreleaser-snapshot: install-goreleaser ## Build the release archives locally into dist/, without publishing
+	goreleaser release --snapshot --clean
+
+clean: ## Remove build artifacts (bin/, build/ and dist/)
+	rm -rf $(BIN_DIR) $(BUILD_DIR) dist
 
 help: ## Show the targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' Makefile | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'

@@ -853,7 +853,7 @@ func (w *watcher) readSource() {
 func (w *watcher) view() view {
 	// What is heard is lead frames behind what is written; across the end
 	// of a round, it is still in the round before.
-	v := view{path: w.path, version: programVersion(), pos: float64(w.heard()) / sampleRate, loop: w.loop, once: w.once,
+	v := view{path: w.path, version: version(), pos: float64(w.heard()) / sampleRate, loop: w.loop, once: w.once,
 		source: w.source, voice: w.channels[0], octave: w.octave, gate: w.gate, lit: map[int]bool{},
 		played: w.played, failed: w.failed,
 		chosen: w.chosen, silent: w.silent, muted: w.muted, soloed: w.soloed,
